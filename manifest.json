@@ -1,0 +1,25 @@
+{
+  "name": "2026 日本家族旅行小幫手",
+  "short_name": "日本家族遊",
+  "description": "專為家族日本旅遊設計的輕量級行程、地圖、筆記與重要資訊小幫手",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF8F5",
+  "theme_color": "#C84B31",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%23C84B31'/%3E%3Ccircle cx='96' cy='72' r='26' fill='%23FAF8F5' opacity='0.95'/%3E%3Cpath d='M36 146 L96 76 L156 146 Z' fill='%23FAF8F5'/%3E%3Cpath d='M75 100 L96 76 L117 100 L106 105 L96 96 L86 105 Z' fill='%23C84B31' opacity='0.2'/%3E%3Crect x='32' y='146' width='128' height='10' rx='5' fill='%23FAF8F5' opacity='0.85'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23C84B31'/%3E%3Ccircle cx='256' cy='188' r='70' fill='%23FAF8F5' opacity='0.95'/%3E%3Cpath d='M92 390 L256 202 L420 390 Z' fill='%23FAF8F5'/%3E%3Crect x='84' y='390' width='344' height='26' rx='13' fill='%23FAF8F5' opacity='0.85'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

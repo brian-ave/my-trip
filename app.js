@@ -1,0 +1,1720 @@
+/**
+ * ============================================================
+ *  2026 家族日本旅遊行動版 Web App — 主程式 (Vanilla JS ES Module)
+ *  支援「Firebase Firestore 即時同步」與「LocalStorage 本機預覽」雙模式
+ * ============================================================
+ */
+
+import { APP_CONFIG, firebaseConfig, isFirebaseConfigured } from './firebase-config.js';
+
+// ==================== 常數與設定 ====================
+const LOCAL_USER_KEY = 'jp_family_trip_user_v1';
+const LOCAL_DATA_KEY = 'jp_family_trip_data_v1';
+const LOCAL_FONT_KEY = 'jp_family_trip_font_large_v1';
+
+const GROUP_TEXT_STYLE = {
+  全員: 'text-subink',
+  A組: 'text-matcha font-bold',
+  B組: 'text-torii font-bold',
+};
+
+// ==================== 內建 3 天東京家族旅遊範例資料 ====================
+function createSampleData() {
+  const now = Date.now();
+  return {
+    days: [
+      { id: 'day-1', dayNumber: 1, date: '4/10 (五)', title: '淺草古風與晴空塔夜景' },
+      { id: 'day-2', dayNumber: 2, date: '4/11 (六)', title: '明治神宮・A/B組分頭漫遊' },
+      { id: 'day-3', dayNumber: 3, date: '4/12 (日)', title: '築地早午餐・台場與返程' },
+    ],
+    itinerary: [
+      // Day 1
+      {
+        id: 'item-101',
+        dayId: 'day-1',
+        time: '13:15',
+        title: '成田國際機場 第一航廈',
+        category: '交通',
+        group: '全員',
+        note: '領取行李後於入境大廳南翼集合，搭預約包車直達飯店。',
+        mapsUrl: 'https://www.google.com/maps/search/?api=1&query=成田国際空港第1ターミナル',
+        lat: 35.7647,
+        lng: 140.3863,
+      },
+      {
+        id: 'item-102',
+        dayId: 'day-1',
+        time: '15:30',
+        title: '淺草豪景飯店 Check-in',
+        category: '住宿',
+        group: '全員',
+        note: '放行李稍作休息，16:30 一樓大廳集合步行前往淺草寺。',
+        mapsUrl: 'https://www.google.com/maps/search/?api=1&query=浅草ビューホテル',
+        lat: 35.7145,
+        lng: 139.7916,
+      },
+      {
+        id: 'item-103',
+        dayId: 'day-1',
+        time: '16:45',
+        title: '淺草寺雷門＆仲見世通',
+        category: '景點',
+        group: '全員',
+        note: '雷門大燈籠右側拍家族合照，沿途可吃人形燒、炸肉餅。',
+        mapsUrl: 'https://www.google.com/maps/search/?api=1&query=浅草寺+雷門',
+        lat: 35.7111,
+        lng: 139.7963,
+      },
+      {
+        id: 'item-104',
+        dayId: 'day-1',
+        time: '18:30',
+        title: '敘敘苑 晴空塔 30 樓',
+        category: '美食',
+        group: '全員',
+        note: '已訂 18 人景觀座位，邊吃和牛燒肉邊看東京夜景。',
+        mapsUrl: 'https://www.google.com/maps/search/?api=1&query=叙々苑+東京スカイツリータウン・ソラマチ店',
+        lat: 35.7100,
+        lng: 139.8107,
+      },
+      // Day 2
+      {
+        id: 'item-201',
+        dayId: 'day-2',
+        time: '09:00',
+        title: '明治神宮',
+        category: '景點',
+        group: '全員',
+        note: '林蔭平緩好走，適合長輩散步參拜（約停留 1.5 小時）。',
+        mapsUrl: 'https://www.google.com/maps/search/?api=1&query=明治神宮',
+        lat: 35.6764,
+        lng: 139.6993,
+      },
+      {
+        id: 'item-202',
+        dayId: 'day-2',
+        time: '11:30',
+        title: '澀谷 Scramble Square 午餐',
+        category: '美食',
+        group: '全員',
+        note: '12～13 樓餐廳街用餐，餐後分 A／B 兩組自由活動。',
+        mapsUrl: 'https://www.google.com/maps/search/?api=1&query=渋谷スクランブルスクエア',
+        lat: 35.6584,
+        lng: 139.7022,
+      },
+      {
+        id: 'item-203',
+        dayId: 'day-2',
+        time: '14:00',
+        title: '新宿御苑 賞花喝茶',
+        category: '景點',
+        group: 'A組',
+        note: '長輩悠閒組：園區平坦，有茶室與星巴克可隨時歇腳。',
+        mapsUrl: 'https://www.google.com/maps/search/?api=1&query=新宿御苑',
+        lat: 35.6852,
+        lng: 139.7100,
+      },
+      {
+        id: 'item-204',
+        dayId: 'day-2',
+        time: '14:00',
+        title: '表參道＆原宿逛街',
+        category: '購物',
+        group: 'B組',
+        note: '年輕活力組：逛貓街與藥妝，退稅記得帶護照正本。',
+        mapsUrl: 'https://www.google.com/maps/search/?api=1&query=表参道ヒルズ',
+        lat: 35.6673,
+        lng: 139.7089,
+      },
+      {
+        id: 'item-205',
+        dayId: 'day-2',
+        time: '18:30',
+        title: '淺草今半 壽喜燒晚餐',
+        category: '美食',
+        group: '全員',
+        note: '18:00 飯店會合後步行 3 分鐘，百年老店專人桌邊服務。',
+        mapsUrl: 'https://www.google.com/maps/search/?api=1&query=浅草今半+国際通り本店',
+        lat: 35.7131,
+        lng: 139.7931,
+      },
+      // Day 3
+      {
+        id: 'item-301',
+        dayId: 'day-3',
+        time: '08:30',
+        title: '築地場外市場 早午餐',
+        category: '美食',
+        group: '全員',
+        note: '玉子燒、草莓大福、海鮮丼，建議 3～4 人一組分頭買。',
+        mapsUrl: 'https://www.google.com/maps/search/?api=1&query=築地場外市場',
+        lat: 35.6655,
+        lng: 139.7707,
+      },
+      {
+        id: 'item-302',
+        dayId: 'day-3',
+        time: '10:30',
+        title: '台場 DiverCity 獨角獸鋼彈',
+        category: '購物',
+        group: '全員',
+        note: '拍大合照＋最後採買伴手禮，11:45 北口搭機場包車。',
+        mapsUrl: 'https://www.google.com/maps/search/?api=1&query=ダイバーシティ東京+プラザ',
+        lat: 35.6251,
+        lng: 139.7755,
+      },
+      {
+        id: 'item-303',
+        dayId: 'day-3',
+        time: '14:15',
+        title: '成田國際機場 搭機返台',
+        category: '交通',
+        group: '全員',
+        note: '長榮 BR197 班機返回桃園，祝全家族平安返家！',
+        mapsUrl: 'https://www.google.com/maps/search/?api=1&query=成田国際空港第1ターミナル',
+        lat: 35.7647,
+        lng: 140.3863,
+      },
+    ],
+    notes: [
+      {
+        id: 'note-1',
+        category: '集合公告',
+        content: '4/10 (五) 06:30 準時在桃園機場二航 8 號長榮櫃檯集合！請再檢查護照、Visit Japan Web 截圖、常備藥與薄外套。',
+        author: '領隊大哥',
+        pinned: true,
+        updatedAt: now - 3600 * 1000 * 5,
+      },
+      {
+        id: 'note-2',
+        category: '必吃美食',
+        content: '淺草必吃：淺草炸肉餅、壽壽喜園濃抹茶冰；築地必吃：丸武玉子燒、現烤干貝。',
+        author: '小美',
+        pinned: false,
+        updatedAt: now - 3600 * 1000 * 3,
+      },
+      {
+        id: 'note-3',
+        category: '必買清單',
+        content: '合力他命 EX Plus、龍角散水蜜桃口味、休足時間、ROYCE 生巧克力（機場免稅店買最輕鬆）。',
+        author: '媽媽',
+        pinned: false,
+        updatedAt: now - 3600 * 1000 * 2,
+      },
+      {
+        id: 'note-4',
+        category: '其他雜記',
+        content: '東京 4 月早晚偏涼（12～20°C），建議洋蔥式穿搭。長輩走累了隨時叫計程車，點右下角「資訊」有放大日文地址給司機看！',
+        author: '爸爸',
+        pinned: false,
+        updatedAt: now - 3600 * 1000 * 1,
+      },
+    ],
+    info: {
+      flights: {
+        outbound: {
+          airline: '長榮 BR198',
+          date: '4/10 (五)',
+          dep: '08:50 桃園 T2',
+          arr: '13:15 成田 T1',
+          note: '06:30 桃園二航 8 號櫃檯集合｜托運 23kg×2',
+        },
+        returnFlight: {
+          airline: '長榮 BR197',
+          date: '4/12 (日)',
+          dep: '14:15 成田 T1',
+          arr: '16:55 桃園 T2',
+          note: '11:45 台場集合搭包車前往機場',
+        },
+      },
+      hotels: [
+        {
+          id: 'hotel-1',
+          nameZh: '淺草豪景飯店',
+          nameJp: '浅草ビューホテル',
+          addressJp: '〒111-8765 東京都台東区西浅草3-17-1',
+          phone: '+81-3-3847-1111',
+          dates: '4/10～4/12（2晚）',
+          note: '15:00 入住／11:00 退房，含 26 樓早餐',
+          mapsUrl: 'https://www.google.com/maps/search/?api=1&query=浅草ビューホテル',
+        },
+      ],
+      contacts: [
+        {
+          id: 'contact-1',
+          name: '大哥',
+          role: '總領隊',
+          phone: '+886-912-345-678',
+          note: '集合、包車、走散隨時打',
+        },
+        {
+          id: 'contact-2',
+          name: '小美',
+          role: '副領隊／翻譯',
+          phone: '+886-923-456-789',
+          note: '訂位、退稅、日文溝通',
+        },
+        {
+          id: 'contact-3',
+          name: '駐日代表處急難救助',
+          role: '緊急',
+          phone: '+81-80-1009-7179',
+          note: '護照遺失或突發狀況 24H',
+        },
+        {
+          id: 'contact-4',
+          name: '日本救護車／火警',
+          role: '緊急',
+          phone: '119',
+          note: '報警 110｜救護車 119',
+        },
+      ],
+    },
+  };
+}
+
+// ==================== 全域狀態 ====================
+const state = {
+  user: null,
+  mode: 'local', // 'local' | 'firebase'
+  activeTab: 'itinerary',
+  activeDayId: null,
+  groupFilter: '全部',
+  noteFilter: '全部',
+  data: {
+    days: [],
+    itinerary: [],
+    notes: [],
+    info: {
+      flights: { outbound: {}, returnFlight: {} },
+      hotels: [],
+      contacts: [],
+    },
+  },
+  map: null,
+  mapMarkersLayer: null,
+  mapRouteLayer: null,
+  mapMarkerLookup: new Map(),
+};
+
+let fb = null;
+
+// ==================== 工具函式 ====================
+function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function generateId(prefix) {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function getGoogleMapsUrl(title, customUrl) {
+  const trimmed = (customUrl || '').trim();
+  if (trimmed) {
+    // 資安防護：僅允許 HTTPS 連結；若貼入舊版 http:// 連結則自動升級為 https://
+    const upgraded = trimmed.replace(/^http:\/\//i, 'https://');
+    if (/^https:\/\//i.test(upgraded)) {
+      return upgraded;
+    }
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(title || '')}`;
+}
+
+function formatTimeAgo(ts) {
+  if (!ts) return '剛剛';
+  const date = new Date(ts);
+  if (Number.isNaN(date.getTime())) return '剛剛';
+  const m = date.getMonth() + 1;
+  const d = date.getDate();
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  return `${m}/${d} ${hh}:${mm}`;
+}
+
+function sortDays(days) {
+  return [...days].sort((a, b) => (Number(a.dayNumber) || 0) - (Number(b.dayNumber) || 0));
+}
+
+function sortItinerary(items) {
+  return [...items].sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+}
+
+function refreshIcons() {
+  if (window.lucide && typeof window.lucide.createIcons === 'function') {
+    window.lucide.createIcons();
+  }
+}
+
+function showToast(message, type = 'success') {
+  const container = document.getElementById('toast-container');
+  if (!container) return;
+  const bg = type === 'error' ? 'bg-red-600' : 'bg-ink';
+  const el = document.createElement('div');
+  el.className = `toast-item px-4 py-2.5 rounded-full shadow-md text-xs font-bold text-white text-center ${bg}`;
+  el.textContent = message;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = '0';
+    el.style.transition = 'opacity 0.2s ease';
+    setTimeout(() => el.remove(), 220);
+  }, 2000);
+}
+
+// ==================== 資料存取層（Firebase / LocalStorage 雙模式） ====================
+function loadLocalData() {
+  try {
+    const raw = localStorage.getItem(LOCAL_DATA_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.days) && parsed.info) {
+        return parsed;
+      }
+    }
+  } catch (e) {
+    console.warn('讀取 LocalStorage 失敗，重載範例資料：', e);
+  }
+  const sample = createSampleData();
+  localStorage.setItem(LOCAL_DATA_KEY, JSON.stringify(sample));
+  return sample;
+}
+
+function saveLocalData() {
+  localStorage.setItem(LOCAL_DATA_KEY, JSON.stringify(state.data));
+}
+
+function updateSyncBadge(mode, text) {
+  const dot = document.getElementById('sync-dot');
+  const label = document.getElementById('sync-label');
+  const resetBtn = document.getElementById('btn-reset-demo');
+  if (dot) {
+    dot.className = mode === 'firebase'
+      ? 'w-2 h-2 rounded-full bg-emerald-500 shrink-0'
+      : 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
+    dot.title = text;
+  }
+  if (label) label.textContent = text;
+  if (resetBtn) resetBtn.classList.toggle('hidden', mode === 'firebase');
+}
+
+async function initDataStore() {
+  if (!isFirebaseConfigured()) {
+    state.mode = 'local';
+    state.data = loadLocalData();
+    ensureActiveDay();
+    updateSyncBadge('local', '本機預覽模式（尚未設定 Firebase 雲端同步）');
+    renderAll();
+
+    window.addEventListener('storage', (evt) => {
+      if (evt.key === LOCAL_DATA_KEY && evt.newValue) {
+        try {
+          state.data = JSON.parse(evt.newValue);
+          ensureActiveDay();
+          renderAll();
+        } catch (_) {}
+      }
+    });
+    return;
+  }
+
+  updateSyncBadge('firebase', '連線雲端同步中...');
+  try {
+    const [appMod, fsMod] = await Promise.all([
+      import('https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js'),
+      import('https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js'),
+    ]);
+
+    const app = appMod.initializeApp(firebaseConfig);
+    const db = fsMod.getFirestore(app);
+    fb = {
+      db,
+      collection: fsMod.collection,
+      doc: fsMod.doc,
+      setDoc: fsMod.setDoc,
+      deleteDoc: fsMod.deleteDoc,
+      onSnapshot: fsMod.onSnapshot,
+      getDoc: fsMod.getDoc,
+      getDocs: fsMod.getDocs,
+    };
+
+    state.mode = 'firebase';
+    await seedFirestoreIfEmpty();
+
+    fb.onSnapshot(fb.collection(db, 'days'), (snap) => {
+      state.data.days = sortDays(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      ensureActiveDay();
+      renderItinerary();
+      renderMapTab();
+    });
+
+    fb.onSnapshot(fb.collection(db, 'itinerary'), (snap) => {
+      state.data.itinerary = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderItinerary();
+      renderMapTab();
+    });
+
+    fb.onSnapshot(fb.collection(db, 'notes'), (snap) => {
+      state.data.notes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      renderNotes();
+    });
+
+    fb.onSnapshot(fb.collection(db, 'trip_info'), (snap) => {
+      snap.docs.forEach((d) => {
+        if (d.id === 'flights') state.data.info.flights = d.data();
+        if (d.id === 'hotels') state.data.info.hotels = d.data().items || [];
+        if (d.id === 'contacts') state.data.info.contacts = d.data().items || [];
+      });
+      renderInfo();
+    });
+
+    updateSyncBadge('firebase', '雲端即時同步中');
+  } catch (err) {
+    console.error('Firebase 連線失敗，改用本機預覽模式：', err);
+    state.mode = 'local';
+    state.data = loadLocalData();
+    ensureActiveDay();
+    updateSyncBadge('local', '本機預覽模式（雲端連線失敗）');
+    showToast('雲端連線失敗，已暫時切換為本機模式', 'error');
+    renderAll();
+  }
+}
+
+async function seedFirestoreIfEmpty() {
+  const metaRef = fb.doc(fb.db, 'trip_meta', 'seeded');
+  const metaSnap = await fb.getDoc(metaRef);
+  if (metaSnap.exists()) return;
+
+  const daysSnap = await fb.getDocs(fb.collection(fb.db, 'days'));
+  if (!daysSnap.empty) {
+    await fb.setDoc(metaRef, { seededAt: Date.now() });
+    return;
+  }
+
+  const sample = createSampleData();
+  const tasks = [];
+  sample.days.forEach((d) => tasks.push(fb.setDoc(fb.doc(fb.db, 'days', d.id), d)));
+  sample.itinerary.forEach((it) => tasks.push(fb.setDoc(fb.doc(fb.db, 'itinerary', it.id), it)));
+  sample.notes.forEach((n) => tasks.push(fb.setDoc(fb.doc(fb.db, 'notes', n.id), n)));
+  tasks.push(fb.setDoc(fb.doc(fb.db, 'trip_info', 'flights'), sample.info.flights));
+  tasks.push(fb.setDoc(fb.doc(fb.db, 'trip_info', 'hotels'), { items: sample.info.hotels }));
+  tasks.push(fb.setDoc(fb.doc(fb.db, 'trip_info', 'contacts'), { items: sample.info.contacts }));
+  tasks.push(fb.setDoc(metaRef, { seededAt: Date.now() }));
+  await Promise.all(tasks);
+}
+
+// ==================== 統一寫入操作 (CRUD) ====================
+const store = {
+  async saveDay(dayObj) {
+    if (state.mode === 'firebase') {
+      await fb.setDoc(fb.doc(fb.db, 'days', dayObj.id), dayObj);
+    } else {
+      const idx = state.data.days.findIndex((d) => d.id === dayObj.id);
+      if (idx >= 0) state.data.days[idx] = dayObj;
+      else state.data.days.push(dayObj);
+      state.data.days = sortDays(state.data.days);
+      saveLocalData();
+      renderItinerary();
+      renderMapTab();
+    }
+  },
+
+  async deleteDay(dayId) {
+    const itemsToRemove = state.data.itinerary.filter((it) => it.dayId === dayId);
+    if (state.mode === 'firebase') {
+      await Promise.all([
+        fb.deleteDoc(fb.doc(fb.db, 'days', dayId)),
+        ...itemsToRemove.map((it) => fb.deleteDoc(fb.doc(fb.db, 'itinerary', it.id))),
+      ]);
+    } else {
+      state.data.days = state.data.days.filter((d) => d.id !== dayId);
+      state.data.itinerary = state.data.itinerary.filter((it) => it.dayId !== dayId);
+      saveLocalData();
+      ensureActiveDay();
+      renderItinerary();
+      renderMapTab();
+    }
+  },
+
+  async saveItineraryItem(itemObj) {
+    if (state.mode === 'firebase') {
+      await fb.setDoc(fb.doc(fb.db, 'itinerary', itemObj.id), itemObj);
+    } else {
+      const idx = state.data.itinerary.findIndex((i) => i.id === itemObj.id);
+      if (idx >= 0) state.data.itinerary[idx] = itemObj;
+      else state.data.itinerary.push(itemObj);
+      saveLocalData();
+      renderItinerary();
+      renderMapTab();
+    }
+  },
+
+  async deleteItineraryItem(itemId) {
+    if (state.mode === 'firebase') {
+      await fb.deleteDoc(fb.doc(fb.db, 'itinerary', itemId));
+    } else {
+      state.data.itinerary = state.data.itinerary.filter((i) => i.id !== itemId);
+      saveLocalData();
+      renderItinerary();
+      renderMapTab();
+    }
+  },
+
+  async saveNote(noteObj) {
+    if (state.mode === 'firebase') {
+      await fb.setDoc(fb.doc(fb.db, 'notes', noteObj.id), noteObj);
+    } else {
+      const idx = state.data.notes.findIndex((n) => n.id === noteObj.id);
+      if (idx >= 0) state.data.notes[idx] = noteObj;
+      else state.data.notes.push(noteObj);
+      saveLocalData();
+      renderNotes();
+    }
+  },
+
+  async deleteNote(noteId) {
+    if (state.mode === 'firebase') {
+      await fb.deleteDoc(fb.doc(fb.db, 'notes', noteId));
+    } else {
+      state.data.notes = state.data.notes.filter((n) => n.id !== noteId);
+      saveLocalData();
+      renderNotes();
+    }
+  },
+
+  async saveFlights(flightsObj) {
+    if (state.mode === 'firebase') {
+      await fb.setDoc(fb.doc(fb.db, 'trip_info', 'flights'), flightsObj);
+    } else {
+      state.data.info.flights = flightsObj;
+      saveLocalData();
+      renderInfo();
+    }
+  },
+
+  async saveHotels(hotelsArr) {
+    if (state.mode === 'firebase') {
+      await fb.setDoc(fb.doc(fb.db, 'trip_info', 'hotels'), { items: hotelsArr });
+    } else {
+      state.data.info.hotels = hotelsArr;
+      saveLocalData();
+      renderInfo();
+    }
+  },
+
+  async saveContacts(contactsArr) {
+    if (state.mode === 'firebase') {
+      await fb.setDoc(fb.doc(fb.db, 'trip_info', 'contacts'), { items: contactsArr });
+    } else {
+      state.data.info.contacts = contactsArr;
+      saveLocalData();
+      renderInfo();
+    }
+  },
+};
+
+function ensureActiveDay() {
+  const days = sortDays(state.data.days);
+  if (days.length === 0) {
+    state.activeDayId = null;
+    return;
+  }
+  if (!days.some((d) => d.id === state.activeDayId)) {
+    state.activeDayId = days[0].id;
+  }
+}
+
+// ==================== 登入驗證 ====================
+function loadSavedUser() {
+  try {
+    const raw = localStorage.getItem(LOCAL_USER_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.name && parsed.passcode === APP_CONFIG.familyPasscode) {
+        return parsed;
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
+function initAuth() {
+  document.title = APP_CONFIG.tripTitle;
+  document.getElementById('auth-trip-title').textContent = APP_CONFIG.tripTitle;
+  document.getElementById('auth-trip-subtitle').textContent = APP_CONFIG.tripSubtitle;
+  document.getElementById('header-trip-title').textContent = APP_CONFIG.tripTitle;
+
+  const savedUser = loadSavedUser();
+  if (savedUser) {
+    enterApp(savedUser);
+  } else {
+    document.getElementById('auth-screen').classList.remove('hidden');
+    document.getElementById('app-shell').classList.add('hidden');
+    refreshIcons();
+  }
+
+  document.querySelectorAll('.quick-name-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nameInput = document.getElementById('auth-name');
+      nameInput.value = btn.dataset.name;
+      nameInput.focus();
+    });
+  });
+
+  document.getElementById('auth-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const passInput = document.getElementById('auth-passcode').value.trim();
+    const nameInput = document.getElementById('auth-name').value.trim();
+    const errEl = document.getElementById('auth-error');
+
+    if (passInput !== APP_CONFIG.familyPasscode) {
+      errEl.textContent = `密碼不正確（預設 ${APP_CONFIG.familyPasscode}）`;
+      errEl.classList.remove('hidden');
+      return;
+    }
+    if (!nameInput) {
+      errEl.textContent = '請輸入您的稱呼';
+      errEl.classList.remove('hidden');
+      return;
+    }
+
+    errEl.classList.add('hidden');
+    const userObj = { name: nameInput, passcode: passInput };
+    localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(userObj));
+    enterApp(userObj);
+    showToast(`歡迎，${nameInput}`);
+  });
+}
+
+function enterApp(userObj) {
+  state.user = userObj;
+  document.getElementById('current-user-name').textContent = userObj.name;
+  document.getElementById('auth-screen').classList.add('hidden');
+  document.getElementById('app-shell').classList.remove('hidden');
+  updateFab();
+  initDataStore();
+  refreshIcons();
+}
+
+// ==================== 長輩友善：字體放大切換 ====================
+function initFontSizeToggle() {
+  const html = document.documentElement;
+  const label = document.getElementById('font-size-label');
+  const apply = (isLarge) => {
+    html.classList.toggle('font-large', isLarge);
+    label.textContent = isLarge ? '特大字' : '字體大';
+  };
+  apply(localStorage.getItem(LOCAL_FONT_KEY) === '1');
+
+  document.getElementById('btn-font-size').addEventListener('click', () => {
+    const next = !html.classList.contains('font-large');
+    localStorage.setItem(LOCAL_FONT_KEY, next ? '1' : '0');
+    apply(next);
+    showToast(next ? '已切換為特大字體' : '已恢復標準字體');
+  });
+}
+
+// ==================== 分頁與浮動新增鈕 ====================
+function updateFab() {
+  const fab = document.getElementById('fab-add');
+  const fabLabel = document.getElementById('fab-label');
+  if (!fab || !fabLabel) return;
+
+  if (state.activeTab === 'itinerary') {
+    fab.classList.remove('hidden');
+    fabLabel.textContent = '新增行程';
+  } else if (state.activeTab === 'notes') {
+    fab.classList.remove('hidden');
+    fabLabel.textContent = '新增筆記';
+  } else {
+    fab.classList.add('hidden');
+  }
+}
+
+function switchTab(tabName) {
+  state.activeTab = tabName;
+
+  document.querySelectorAll('.tab-panel').forEach((panel) => {
+    panel.classList.toggle('hidden', panel.id !== `tab-${tabName}`);
+  });
+
+  document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tab === tabName);
+  });
+
+  updateFab();
+
+  if (tabName === 'map') {
+    initOrRefreshMap();
+  }
+
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  refreshIcons();
+}
+
+// ==================== 渲染：極簡天數膠囊 ====================
+function renderDayTabs(containerId, showAddButton = true) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const days = sortDays(state.data.days);
+  let html = days
+    .map((day) => {
+      const activeClass = day.id === state.activeDayId ? 'active' : '';
+      const shortDate = (day.date || '').split(' ')[0];
+      return `
+        <button type="button" class="day-tab-btn ${activeClass}" data-select-day="${escapeHtml(day.id)}">
+          <span>Day ${escapeHtml(day.dayNumber)}</span>
+          ${shortDate ? `<span class="day-sub">${escapeHtml(shortDate)}</span>` : ''}
+        </button>
+      `;
+    })
+    .join('');
+
+  if (showAddButton) {
+    html += `
+      <button type="button" class="day-add-btn" data-action="add-day" title="新增天數" aria-label="新增天數">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+      </button>
+    `;
+  }
+
+  container.innerHTML = html;
+
+  container.querySelectorAll('[data-select-day]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.activeDayId = btn.dataset.selectDay;
+      renderItinerary();
+      renderMapTab();
+    });
+  });
+
+  const addBtn = container.querySelector('[data-action="add-day"]');
+  if (addBtn) addBtn.addEventListener('click', () => openDayModal(null));
+}
+
+// ==================== 渲染 TAB 1：極簡每日行程 ====================
+function renderItinerary() {
+  renderDayTabs('itinerary-day-tabs', true);
+
+  const days = sortDays(state.data.days);
+  const currentDay = days.find((d) => d.id === state.activeDayId);
+  const dateEl = document.getElementById('active-day-date');
+  const titleEl = document.getElementById('active-day-title');
+  const listEl = document.getElementById('itinerary-list');
+
+  if (!currentDay) {
+    titleEl.textContent = '請點上方 + 新增天數';
+    dateEl.textContent = '';
+    listEl.innerHTML = '';
+    refreshIcons();
+    return;
+  }
+
+  titleEl.textContent = currentDay.title || `第 ${currentDay.dayNumber} 天`;
+  dateEl.textContent = currentDay.date || '';
+
+  let items = sortItinerary(state.data.itinerary.filter((it) => it.dayId === currentDay.id));
+  if (state.groupFilter !== '全部') {
+    items = items.filter((it) => it.group === state.groupFilter);
+  }
+
+  if (items.length === 0) {
+    listEl.innerHTML = `
+      <div class="py-12 text-center text-sm text-subink">
+        這一天尚無符合條件的行程，點右下角「+ 新增行程」即可加入
+      </div>
+    `;
+    refreshIcons();
+    return;
+  }
+
+  listEl.innerHTML = items
+    .map((item) => {
+      const grpStyle = GROUP_TEXT_STYLE[item.group] || 'text-subink';
+      const mapHref = getGoogleMapsUrl(item.title, item.mapsUrl);
+
+      return `
+        <article class="timeline-row">
+          <!-- 左側純粹時間 -->
+          <div class="timeline-time">${escapeHtml(item.time || '--:--')}</div>
+
+          <!-- 右側極簡白卡 -->
+          <div class="timeline-card">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <div class="text-xs font-medium text-subink flex items-center gap-1.5">
+                <span>${escapeHtml(item.category || '景點')}</span>
+                <span class="text-line">·</span>
+                <span class="${grpStyle}">${escapeHtml(item.group || '全員')}</span>
+              </div>
+              <button
+                type="button"
+                data-edit-item="${escapeHtml(item.id)}"
+                class="text-xs font-medium text-muted hover:text-torii px-1 py-0.5 transition"
+              >
+                編輯
+              </button>
+            </div>
+
+            <h3 class="text-base font-bold text-ink leading-snug">
+              ${escapeHtml(item.title)}
+            </h3>
+
+            ${
+              item.note
+                ? `<p class="text-sm text-subink mt-1 leading-relaxed whitespace-pre-line">${escapeHtml(item.note)}</p>`
+                : ''
+            }
+
+            <div class="mt-2.5 flex items-center">
+              <a
+                href="${escapeHtml(mapHref)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-indigoJp/10 text-indigoJp hover:bg-indigoJp hover:text-white text-xs font-bold transition"
+              >
+                <i data-lucide="navigation" class="w-3.5 h-3.5"></i>
+                <span>Google Maps 導航</span>
+              </a>
+            </div>
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+
+  listEl.querySelectorAll('[data-edit-item]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const found = state.data.itinerary.find((i) => i.id === btn.dataset.editItem);
+      if (found) openItineraryModal(found);
+    });
+  });
+
+  refreshIcons();
+}
+
+// ==================== 渲染 TAB 2：地圖總覽 ====================
+function initOrRefreshMap() {
+  if (!window.L) return;
+
+  if (!state.map) {
+    state.map = window.L.map('leaflet-map', {
+      zoomControl: true,
+      scrollWheelZoom: true,
+    }).setView([35.6895, 139.6917], 12);
+
+    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap',
+    }).addTo(state.map);
+
+    state.mapMarkersLayer = window.L.layerGroup().addTo(state.map);
+    state.mapRouteLayer = window.L.layerGroup().addTo(state.map);
+  }
+
+  renderMapTab();
+  setTimeout(() => {
+    state.map?.invalidateSize();
+    fitMapBounds();
+  }, 150);
+}
+
+function fitMapBounds() {
+  if (!state.map || !state.mapMarkersLayer) return;
+  const markers = state.mapMarkersLayer.getLayers();
+  if (markers.length === 0) return;
+  if (markers.length === 1) {
+    state.map.setView(markers[0].getLatLng(), 15);
+  } else {
+    const group = window.L.featureGroup(markers);
+    state.map.fitBounds(group.getBounds().pad(0.18));
+  }
+}
+
+function renderMapTab() {
+  renderDayTabs('map-day-tabs', false);
+
+  const days = sortDays(state.data.days);
+  const currentDay = days.find((d) => d.id === state.activeDayId);
+  const listHeading = document.getElementById('map-list-heading');
+  const pinCountEl = document.getElementById('map-pin-count');
+  const stopsListEl = document.getElementById('map-stops-list');
+
+  const dayItems = currentDay
+    ? sortItinerary(state.data.itinerary.filter((it) => it.dayId === currentDay.id))
+    : [];
+
+  const pinnedItems = dayItems.filter((it) => {
+    const lat = Number(it.lat);
+    const lng = Number(it.lng);
+    return Number.isFinite(lat) && Number.isFinite(lng) && it.lat !== '' && it.lat !== null && it.lat !== undefined && it.lng !== '' && it.lng !== null && it.lng !== undefined;
+  });
+
+  if (listHeading) {
+    listHeading.textContent = currentDay ? `Day ${currentDay.dayNumber} 景點順序` : '當天景點';
+  }
+  if (pinCountEl) {
+    pinCountEl.textContent = `${pinnedItems.length} / ${dayItems.length} 個座標`;
+  }
+
+  if (state.map && state.mapMarkersLayer && state.mapRouteLayer) {
+    state.mapMarkersLayer.clearLayers();
+    state.mapRouteLayer.clearLayers();
+    state.mapMarkerLookup.clear();
+
+    const coords = [];
+
+    pinnedItems.forEach((item, index) => {
+      const seq = index + 1;
+      const latLng = [Number(item.lat), Number(item.lng)];
+      coords.push(latLng);
+
+      const icon = window.L.divIcon({
+        className: '',
+        html: `<div class="map-num-marker">${seq}</div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
+        popupAnchor: [0, -16],
+      });
+
+      const mapHref = getGoogleMapsUrl(item.title, item.mapsUrl);
+      const popupHtml = `
+        <div style="font-family:'Noto Sans TC',sans-serif; line-height:1.45;">
+          <div style="font-size:12px; color:#6B7280; margin-bottom:2px;">第 ${seq} 站 · ${escapeHtml(item.time || '')}</div>
+          <div style="font-weight:700; font-size:15px; color:#1C1F23; margin-bottom:4px;">${escapeHtml(item.title)}</div>
+          ${item.note ? `<div style="font-size:12.5px; color:#6B7280; margin-bottom:8px;">${escapeHtml(item.note)}</div>` : ''}
+          <a href="${escapeHtml(mapHref)}" target="_blank" rel="noopener noreferrer"
+             style="display:block; text-align:center; background:#2A4E82; color:#fff; font-weight:700; font-size:12.5px; padding:7px 10px; border-radius:8px; text-decoration:none;">
+            用 Google Maps 導航
+          </a>
+        </div>
+      `;
+
+      const marker = window.L.marker(latLng, { icon }).bindPopup(popupHtml);
+      marker.addTo(state.mapMarkersLayer);
+      state.mapMarkerLookup.set(item.id, marker);
+    });
+
+    if (coords.length >= 2) {
+      window.L.polyline(coords, {
+        color: '#C84B31',
+        weight: 2.5,
+        opacity: 0.65,
+        dashArray: '6, 6',
+      }).addTo(state.mapRouteLayer);
+    }
+
+    if (state.activeTab === 'map') {
+      fitMapBounds();
+    }
+  }
+
+  if (!stopsListEl) return;
+  if (dayItems.length === 0) {
+    stopsListEl.innerHTML = `<p class="text-sm text-subink p-4 text-center">這一天尚無行程</p>`;
+    return;
+  }
+
+  let seqCounter = 0;
+  stopsListEl.innerHTML = dayItems
+    .map((item) => {
+      const hasCoords = pinnedItems.some((p) => p.id === item.id);
+      const seqLabel = hasCoords ? ++seqCounter : '·';
+      const mapHref = getGoogleMapsUrl(item.title, item.mapsUrl);
+
+      return `
+        <div class="flex items-center justify-between gap-2.5 px-3.5 py-3">
+          <button
+            type="button"
+            data-focus-marker="${hasCoords ? escapeHtml(item.id) : ''}"
+            class="flex items-center gap-3 min-w-0 flex-1 text-left ${hasCoords ? 'cursor-pointer' : 'opacity-55 cursor-default'}"
+          >
+            <span class="w-6 h-6 rounded-full shrink-0 flex items-center justify-center font-bold text-xs ${
+              hasCoords ? 'bg-torii text-white' : 'bg-line text-subink'
+            }">
+              ${seqLabel}
+            </span>
+            <div class="min-w-0">
+              <p class="font-semibold text-ink text-sm truncate">${escapeHtml(item.title)}</p>
+              <p class="text-xs text-subink">${escapeHtml(item.time || '')}${!hasCoords ? ' · 未填座標' : ''}</p>
+            </div>
+          </button>
+
+          <a
+            href="${escapeHtml(mapHref)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="shrink-0 px-2.5 py-1.5 rounded-full bg-indigoJp/10 text-indigoJp font-bold text-xs"
+          >
+            導航
+          </a>
+        </div>
+      `;
+    })
+    .join('');
+
+  stopsListEl.querySelectorAll('[data-focus-marker]').forEach((btn) => {
+    const id = btn.dataset.focusMarker;
+    if (!id) return;
+    btn.addEventListener('click', () => {
+      const marker = state.mapMarkerLookup.get(id);
+      if (marker && state.map) {
+        state.map.flyTo(marker.getLatLng(), 15, { duration: 0.5 });
+        marker.openPopup();
+        document.getElementById('leaflet-map')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  });
+
+  refreshIcons();
+}
+
+// ==================== 渲染 TAB 3：極簡家族筆記 ====================
+function renderNotes() {
+  const listEl = document.getElementById('notes-list');
+  if (!listEl) return;
+
+  let notes = [...state.data.notes];
+  if (state.noteFilter !== '全部') {
+    notes = notes.filter((n) => n.category === state.noteFilter);
+  }
+
+  notes.sort((a, b) => {
+    if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+    return (b.updatedAt || 0) - (a.updatedAt || 0);
+  });
+
+  if (notes.length === 0) {
+    listEl.innerHTML = `<p class="py-12 text-center text-sm text-subink">尚無筆記，點右下角「+ 新增筆記」</p>`;
+    refreshIcons();
+    return;
+  }
+
+  listEl.innerHTML = notes
+    .map((note) => {
+      const pinnedBorder = note.pinned ? 'border-l-4 border-l-torii' : '';
+      return `
+        <article class="bg-white rounded-2xl border border-line p-4 ${pinnedBorder}">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2 text-xs font-semibold">
+              ${note.pinned ? '<span class="text-torii font-bold">置頂</span><span class="text-line">·</span>' : ''}
+              <span class="text-subink">${escapeHtml(note.category || '其他雜記')}</span>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                data-pin-note="${escapeHtml(note.id)}"
+                title="${note.pinned ? '取消置頂' : '置頂'}"
+                class="text-xs font-medium ${note.pinned ? 'text-torii' : 'text-muted hover:text-ink'}"
+              >
+                ${note.pinned ? '取消置頂' : '置頂'}
+              </button>
+              <button
+                type="button"
+                data-edit-note="${escapeHtml(note.id)}"
+                class="text-xs font-medium text-muted hover:text-torii"
+              >
+                編輯
+              </button>
+            </div>
+          </div>
+
+          <p class="text-ink text-[0.96rem] leading-relaxed whitespace-pre-line">
+            ${escapeHtml(note.content)}
+          </p>
+
+          <div class="flex items-center justify-between mt-3 text-xs text-muted">
+            <span>${escapeHtml(note.author || '家人')}</span>
+            <span>${formatTimeAgo(note.updatedAt)}</span>
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+
+  listEl.querySelectorAll('[data-pin-note]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const target = state.data.notes.find((n) => n.id === btn.dataset.pinNote);
+      if (!target) return;
+      const updated = { ...target, pinned: !target.pinned };
+      await store.saveNote(updated);
+      showToast(updated.pinned ? '已置頂' : '已取消置頂');
+    });
+  });
+
+  listEl.querySelectorAll('[data-edit-note]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = state.data.notes.find((n) => n.id === btn.dataset.editNote);
+      if (target) openNoteModal(target);
+    });
+  });
+
+  refreshIcons();
+}
+
+// ==================== 渲染 TAB 4：極簡重要資訊 ====================
+function renderInfo() {
+  const { flights, hotels, contacts } = state.data.info;
+
+  // 1. 住宿飯店
+  const hotelsEl = document.getElementById('info-hotels-list');
+  if (hotelsEl) {
+    if (!hotels || hotels.length === 0) {
+      hotelsEl.innerHTML = `<div class="bg-white rounded-2xl border border-line p-4 text-sm text-subink text-center">尚未新增飯店</div>`;
+    } else {
+      hotelsEl.innerHTML = hotels
+        .map((h) => {
+          const mapHref = getGoogleMapsUrl(h.nameJp || h.nameZh, h.mapsUrl);
+          return `
+            <div class="bg-white rounded-2xl border border-line p-4 space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="text-base font-bold text-ink">${escapeHtml(h.nameZh)}</h3>
+                    ${h.dates ? `<span class="text-xs text-subink">${escapeHtml(h.dates)}</span>` : ''}
+                  </div>
+                  <p class="text-sm text-subink mt-0.5">${escapeHtml(h.nameJp || '')}</p>
+                </div>
+                <button type="button" data-edit-hotel="${escapeHtml(h.id)}" class="text-xs font-medium text-muted hover:text-torii shrink-0">編輯</button>
+              </div>
+
+              <div class="text-sm text-ink leading-relaxed">
+                <p>${escapeHtml(h.addressJp || '')}</p>
+                ${h.note ? `<p class="text-xs text-subink mt-1">${escapeHtml(h.note)}</p>` : ''}
+              </div>
+
+              <div class="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  data-taxi-hotel="${escapeHtml(h.id)}"
+                  class="flex-1 py-2.5 px-3 rounded-xl bg-torii hover:bg-toriiDark text-white font-bold text-sm transition flex items-center justify-center gap-1.5"
+                >
+                  <i data-lucide="maximize-2" class="w-4 h-4"></i>
+                  <span>給司機看日文地址</span>
+                </button>
+                <a
+                  href="${escapeHtml(mapHref)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="py-2.5 px-3.5 rounded-xl bg-indigoJp/10 text-indigoJp font-bold text-sm shrink-0"
+                >
+                  導航
+                </a>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      hotelsEl.querySelectorAll('[data-taxi-hotel]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const hotel = hotels.find((h) => h.id === btn.dataset.taxiHotel);
+          if (hotel) openTaxiModal(hotel);
+        });
+      });
+
+      hotelsEl.querySelectorAll('[data-edit-hotel]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const hotel = hotels.find((h) => h.id === btn.dataset.editHotel);
+          if (hotel) openHotelModal(hotel);
+        });
+      });
+    }
+  }
+
+  // 2. 航班資訊（單張分格白卡）
+  const flightsEl = document.getElementById('info-flights-content');
+  if (flightsEl) {
+    const out = flights?.outbound || {};
+    const ret = flights?.returnFlight || {};
+    flightsEl.innerHTML = `
+      <div class="p-4 space-y-1">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold text-indigoJp">去程 · ${escapeHtml(out.airline || '')}</span>
+          <span class="text-subink">${escapeHtml(out.date || '')}</span>
+        </div>
+        <p class="text-base font-bold text-ink">${escapeHtml(out.dep || '')} → ${escapeHtml(out.arr || '')}</p>
+        ${out.note ? `<p class="text-xs text-subink">${escapeHtml(out.note)}</p>` : ''}
+      </div>
+      <div class="p-4 space-y-1">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold text-torii">回程 · ${escapeHtml(ret.airline || '')}</span>
+          <span class="text-subink">${escapeHtml(ret.date || '')}</span>
+        </div>
+        <p class="text-base font-bold text-ink">${escapeHtml(ret.dep || '')} → ${escapeHtml(ret.arr || '')}</p>
+        ${ret.note ? `<p class="text-xs text-subink">${escapeHtml(ret.note)}</p>` : ''}
+      </div>
+    `;
+  }
+
+  // 3. 領隊與緊急聯絡人（極簡列表）
+  const contactsEl = document.getElementById('info-contacts-list');
+  if (contactsEl) {
+    if (!contacts || contacts.length === 0) {
+      contactsEl.innerHTML = `<p class="p-4 text-sm text-subink text-center">尚未新增聯絡電話</p>`;
+    } else {
+      contactsEl.innerHTML = contacts
+        .map((c) => {
+          const telHref = `tel:${(c.phone || '').replace(/[^+\d]/g, '')}`;
+          const isUrgent = (c.role || '').includes('緊急');
+          return `
+            <div class="px-4 py-3 flex items-center justify-between gap-3">
+              <button type="button" data-edit-contact="${escapeHtml(c.id)}" class="min-w-0 flex-1 text-left">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-bold text-ink text-sm">${escapeHtml(c.name)}</span>
+                  <span class="text-xs font-semibold ${isUrgent ? 'text-red-600' : 'text-subink'}">${escapeHtml(c.role || '')}</span>
+                </div>
+                <p class="text-xs text-subink mt-0.5 truncate">${escapeHtml(c.phone)}${c.note ? ` · ${escapeHtml(c.note)}` : ''}</p>
+              </button>
+
+              <a
+                href="${escapeHtml(telHref)}"
+                class="shrink-0 px-3.5 py-2 rounded-full bg-matcha text-white font-bold text-xs flex items-center gap-1"
+              >
+                <i data-lucide="phone" class="w-3.5 h-3.5"></i>
+                <span>撥號</span>
+              </a>
+            </div>
+          `;
+        })
+        .join('');
+
+      contactsEl.querySelectorAll('[data-edit-contact]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const c = contacts.find((x) => x.id === btn.dataset.editContact);
+          if (c) openContactModal(c);
+        });
+      });
+    }
+  }
+
+  refreshIcons();
+}
+
+function renderAll() {
+  renderItinerary();
+  renderMapTab();
+  renderNotes();
+  renderInfo();
+}
+
+// ==================== Modal 開關控制 ====================
+function openModal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  refreshIcons();
+}
+
+function closeModal(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.add('hidden');
+  const anyOpen = document.querySelectorAll('.modal-backdrop:not(.hidden), #modal-taxi:not(.hidden)').length > 0;
+  if (!anyOpen) document.body.style.overflow = '';
+}
+
+function openItineraryModal(item) {
+  const daySelect = document.getElementById('itinerary-day');
+  const days = sortDays(state.data.days);
+  daySelect.innerHTML = days
+    .map((d) => `<option value="${escapeHtml(d.id)}">Day ${escapeHtml(d.dayNumber)} ${escapeHtml(d.date || '')}</option>`)
+    .join('');
+
+  document.getElementById('modal-itinerary-title').textContent = item ? '編輯行程' : '新增行程';
+  document.getElementById('itinerary-id').value = item?.id || '';
+  daySelect.value = item?.dayId || state.activeDayId || days[0]?.id || '';
+  document.getElementById('itinerary-time').value = item?.time || '09:00';
+  document.getElementById('itinerary-title').value = item?.title || '';
+  document.getElementById('itinerary-category').value = item?.category || '景點';
+  document.getElementById('itinerary-group').value = item?.group || '全員';
+  document.getElementById('itinerary-note').value = item?.note || '';
+  document.getElementById('itinerary-maps-url').value = item?.mapsUrl || '';
+  document.getElementById('itinerary-lat').value = item?.lat ?? '';
+  document.getElementById('itinerary-lng').value = item?.lng ?? '';
+  document.getElementById('btn-delete-itinerary').classList.toggle('hidden', !item);
+
+  openModal('modal-itinerary');
+}
+
+function openDayModal(day) {
+  const days = sortDays(state.data.days);
+  const nextNum = days.length > 0 ? Math.max(...days.map((d) => Number(d.dayNumber) || 0)) + 1 : 1;
+
+  document.getElementById('modal-day-title').textContent = day ? `編輯 Day ${day.dayNumber}` : '新增天數';
+  document.getElementById('day-id').value = day?.id || '';
+  document.getElementById('day-number').value = day?.dayNumber || nextNum;
+  document.getElementById('day-date').value = day?.date || '';
+  document.getElementById('day-title').value = day?.title || '';
+  document.getElementById('btn-delete-day').classList.toggle('hidden', !day || days.length <= 1);
+
+  openModal('modal-day');
+}
+
+function openNoteModal(note) {
+  document.getElementById('modal-note-title').textContent = note ? '編輯筆記' : '新增筆記';
+  document.getElementById('note-id').value = note?.id || '';
+  document.getElementById('note-category').value = note?.category || '集合公告';
+  document.getElementById('note-content').value = note?.content || '';
+  document.getElementById('note-pinned').checked = Boolean(note?.pinned);
+  document.getElementById('btn-delete-note').classList.toggle('hidden', !note);
+  openModal('modal-note');
+}
+
+function openFlightModal() {
+  const out = state.data.info.flights?.outbound || {};
+  const ret = state.data.info.flights?.returnFlight || {};
+
+  document.getElementById('out-airline').value = out.airline || '';
+  document.getElementById('out-date').value = out.date || '';
+  document.getElementById('out-dep').value = out.dep || '';
+  document.getElementById('out-arr').value = out.arr || '';
+  document.getElementById('out-note').value = out.note || '';
+
+  document.getElementById('ret-airline').value = ret.airline || '';
+  document.getElementById('ret-date').value = ret.date || '';
+  document.getElementById('ret-dep').value = ret.dep || '';
+  document.getElementById('ret-arr').value = ret.arr || '';
+  document.getElementById('ret-note').value = ret.note || '';
+
+  openModal('modal-flight');
+}
+
+function openHotelModal(hotel) {
+  document.getElementById('modal-hotel-title').textContent = hotel ? '編輯飯店' : '新增飯店';
+  document.getElementById('hotel-id').value = hotel?.id || '';
+  document.getElementById('hotel-name-zh').value = hotel?.nameZh || '';
+  document.getElementById('hotel-name-jp').value = hotel?.nameJp || '';
+  document.getElementById('hotel-address-jp').value = hotel?.addressJp || '';
+  document.getElementById('hotel-phone').value = hotel?.phone || '';
+  document.getElementById('hotel-dates').value = hotel?.dates || '';
+  document.getElementById('hotel-note').value = hotel?.note || '';
+  document.getElementById('hotel-maps-url').value = hotel?.mapsUrl || '';
+  document.getElementById('btn-delete-hotel').classList.toggle('hidden', !hotel);
+  openModal('modal-hotel');
+}
+
+function openContactModal(contact) {
+  document.getElementById('modal-contact-title').textContent = contact ? '編輯聯絡人' : '新增聯絡人';
+  document.getElementById('contact-id').value = contact?.id || '';
+  document.getElementById('contact-name').value = contact?.name || '';
+  document.getElementById('contact-role').value = contact?.role || '領隊';
+  document.getElementById('contact-phone').value = contact?.phone || '';
+  document.getElementById('contact-note').value = contact?.note || '';
+  document.getElementById('btn-delete-contact').classList.toggle('hidden', !contact);
+  openModal('modal-contact');
+}
+
+function openTaxiModal(hotel) {
+  document.getElementById('taxi-hotel-jp').textContent = hotel.nameJp || hotel.nameZh || '';
+  document.getElementById('taxi-hotel-zh').textContent = hotel.nameZh || '';
+  document.getElementById('taxi-address-jp').textContent = hotel.addressJp || '尚未填寫日文地址';
+
+  const phoneWrap = document.getElementById('taxi-phone-wrap');
+  if (hotel.phone) {
+    phoneWrap.classList.remove('hidden');
+    document.getElementById('taxi-phone').textContent = hotel.phone;
+    document.getElementById('taxi-tel-link').href = `tel:${hotel.phone.replace(/[^+\d]/g, '')}`;
+  } else {
+    phoneWrap.classList.add('hidden');
+  }
+  openModal('modal-taxi');
+}
+
+// ==================== 事件綁定 ====================
+function bindUIEvents() {
+  // 底部導覽列
+  document.querySelectorAll('.nav-tab-btn').forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  // 浮動新增鈕
+  document.getElementById('fab-add').addEventListener('click', () => {
+    if (state.activeTab === 'itinerary') {
+      if (state.data.days.length === 0) openDayModal(null);
+      else openItineraryModal(null);
+    } else if (state.activeTab === 'notes') {
+      openNoteModal(null);
+    }
+  });
+
+  // 關閉 Modal
+  document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+    btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+  });
+  document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeModal(backdrop.id);
+    });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-backdrop:not(.hidden), #modal-taxi:not(.hidden)').forEach((m) => closeModal(m.id));
+    }
+  });
+
+  // Tab 1：分組篩選 & 編輯當天
+  document.querySelectorAll('#group-filter-bar .seg-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.groupFilter = btn.dataset.group;
+      document.querySelectorAll('#group-filter-bar .seg-tab').forEach((b) => b.classList.toggle('active', b === btn));
+      renderItinerary();
+    });
+  });
+
+  document.getElementById('btn-edit-day').addEventListener('click', () => {
+    const day = state.data.days.find((d) => d.id === state.activeDayId);
+    if (day) openDayModal(day);
+  });
+
+  // Tab 2：地圖重新置中
+  document.getElementById('btn-map-fit').addEventListener('click', () => fitMapBounds());
+
+  // Tab 3：筆記分類篩選
+  document.querySelectorAll('#note-filter-bar .seg-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.noteFilter = btn.dataset.category;
+      document.querySelectorAll('#note-filter-bar .seg-tab').forEach((b) => b.classList.toggle('active', b === btn));
+      renderNotes();
+    });
+  });
+
+  // Tab 4：資訊編輯按鈕
+  document.getElementById('btn-edit-flights').addEventListener('click', () => openFlightModal());
+  document.getElementById('btn-add-hotel').addEventListener('click', () => openHotelModal(null));
+  document.getElementById('btn-add-contact').addEventListener('click', () => openContactModal(null));
+
+  document.getElementById('btn-reset-demo').addEventListener('click', () => {
+    if (confirm('確定要恢復為預設 3 天範例資料嗎？')) {
+      state.data = createSampleData();
+      saveLocalData();
+      state.activeDayId = state.data.days[0]?.id || null;
+      renderAll();
+      showToast('已恢復範例資料');
+    }
+  });
+
+  // 頂部使用者稱呼
+  document.getElementById('btn-user-profile').addEventListener('click', () => {
+    document.getElementById('profile-name').value = state.user?.name || '';
+    openModal('modal-profile');
+  });
+
+  document.getElementById('form-profile').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nextName = document.getElementById('profile-name').value.trim();
+    if (!nextName) return;
+    state.user = { ...state.user, name: nextName };
+    localStorage.setItem(LOCAL_USER_KEY, JSON.stringify(state.user));
+    document.getElementById('current-user-name').textContent = nextName;
+    closeModal('modal-profile');
+    showToast(`已更新稱呼：${nextName}`);
+  });
+
+  document.getElementById('btn-logout').addEventListener('click', () => {
+    localStorage.removeItem(LOCAL_USER_KEY);
+    closeModal('modal-profile');
+    document.getElementById('app-shell').classList.add('hidden');
+    document.getElementById('auth-screen').classList.remove('hidden');
+    document.getElementById('auth-passcode').value = '';
+    document.getElementById('auth-name').value = '';
+  });
+
+  // ==================== 表單送出與刪除 ====================
+
+  // 1. 行程
+  document.getElementById('form-itinerary').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('itinerary-id').value || generateId('item');
+    const latRaw = document.getElementById('itinerary-lat').value.trim();
+    const lngRaw = document.getElementById('itinerary-lng').value.trim();
+    const dayId = document.getElementById('itinerary-day').value;
+
+    const itemObj = {
+      id,
+      dayId,
+      time: document.getElementById('itinerary-time').value || '09:00',
+      title: document.getElementById('itinerary-title').value.trim(),
+      category: document.getElementById('itinerary-category').value,
+      group: document.getElementById('itinerary-group').value,
+      note: document.getElementById('itinerary-note').value.trim(),
+      mapsUrl: document.getElementById('itinerary-maps-url').value.trim(),
+      lat: latRaw !== '' ? Number(latRaw) : null,
+      lng: lngRaw !== '' ? Number(lngRaw) : null,
+      updatedAt: Date.now(),
+    };
+
+    state.activeDayId = dayId;
+    await store.saveItineraryItem(itemObj);
+    closeModal('modal-itinerary');
+    showToast('已儲存行程');
+  });
+
+  document.getElementById('btn-delete-itinerary').addEventListener('click', async () => {
+    const id = document.getElementById('itinerary-id').value;
+    if (!id) return;
+    if (confirm('確定要刪除這個行程嗎？')) {
+      await store.deleteItineraryItem(id);
+      closeModal('modal-itinerary');
+      showToast('已刪除行程');
+    }
+  });
+
+  // 2. 天數
+  document.getElementById('form-day').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('day-id').value || generateId('day');
+    const dayObj = {
+      id,
+      dayNumber: Number(document.getElementById('day-number').value) || 1,
+      date: document.getElementById('day-date').value.trim(),
+      title: document.getElementById('day-title').value.trim(),
+    };
+    state.activeDayId = id;
+    await store.saveDay(dayObj);
+    closeModal('modal-day');
+    showToast(`已儲存 Day ${dayObj.dayNumber}`);
+  });
+
+  document.getElementById('btn-delete-day').addEventListener('click', async () => {
+    const dayId = document.getElementById('day-id').value;
+    if (!dayId) return;
+    if (confirm('確定要刪除這一天及當天的所有行程嗎？')) {
+      await store.deleteDay(dayId);
+      closeModal('modal-day');
+      showToast('已刪除該天數');
+    }
+  });
+
+  // 3. 筆記
+  document.getElementById('form-note').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const existingId = document.getElementById('note-id').value;
+    const existing = existingId ? state.data.notes.find((n) => n.id === existingId) : null;
+    const noteObj = {
+      id: existingId || generateId('note'),
+      category: document.getElementById('note-category').value,
+      content: document.getElementById('note-content').value.trim(),
+      pinned: document.getElementById('note-pinned').checked,
+      author: existing?.author || state.user?.name || '家人',
+      updatedAt: Date.now(),
+    };
+    await store.saveNote(noteObj);
+    closeModal('modal-note');
+    showToast('已儲存筆記');
+  });
+
+  document.getElementById('btn-delete-note').addEventListener('click', async () => {
+    const id = document.getElementById('note-id').value;
+    if (!id) return;
+    if (confirm('確定要刪除這則筆記嗎？')) {
+      await store.deleteNote(id);
+      closeModal('modal-note');
+      showToast('已刪除筆記');
+    }
+  });
+
+  // 4. 航班
+  document.getElementById('form-flight').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const flightsObj = {
+      outbound: {
+        airline: document.getElementById('out-airline').value.trim(),
+        date: document.getElementById('out-date').value.trim(),
+        dep: document.getElementById('out-dep').value.trim(),
+        arr: document.getElementById('out-arr').value.trim(),
+        note: document.getElementById('out-note').value.trim(),
+      },
+      returnFlight: {
+        airline: document.getElementById('ret-airline').value.trim(),
+        date: document.getElementById('ret-date').value.trim(),
+        dep: document.getElementById('ret-dep').value.trim(),
+        arr: document.getElementById('ret-arr').value.trim(),
+        note: document.getElementById('ret-note').value.trim(),
+      },
+    };
+    await store.saveFlights(flightsObj);
+    closeModal('modal-flight');
+    showToast('已更新航班');
+  });
+
+  // 5. 飯店
+  document.getElementById('form-hotel').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('hotel-id').value || generateId('hotel');
+    const hotelObj = {
+      id,
+      nameZh: document.getElementById('hotel-name-zh').value.trim(),
+      nameJp: document.getElementById('hotel-name-jp').value.trim(),
+      addressJp: document.getElementById('hotel-address-jp').value.trim(),
+      phone: document.getElementById('hotel-phone').value.trim(),
+      dates: document.getElementById('hotel-dates').value.trim(),
+      note: document.getElementById('hotel-note').value.trim(),
+      mapsUrl: document.getElementById('hotel-maps-url').value.trim(),
+    };
+    const next = [...(state.data.info.hotels || [])];
+    const idx = next.findIndex((h) => h.id === id);
+    if (idx >= 0) next[idx] = hotelObj;
+    else next.push(hotelObj);
+
+    await store.saveHotels(next);
+    closeModal('modal-hotel');
+    showToast('已儲存飯店');
+  });
+
+  document.getElementById('btn-delete-hotel').addEventListener('click', async () => {
+    const id = document.getElementById('hotel-id').value;
+    if (!id) return;
+    if (confirm('確定要刪除這間飯店嗎？')) {
+      const next = (state.data.info.hotels || []).filter((h) => h.id !== id);
+      await store.saveHotels(next);
+      closeModal('modal-hotel');
+      showToast('已刪除飯店');
+    }
+  });
+
+  // 6. 聯絡人
+  document.getElementById('form-contact').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('contact-id').value || generateId('contact');
+    const contactObj = {
+      id,
+      name: document.getElementById('contact-name').value.trim(),
+      role: document.getElementById('contact-role').value.trim() || '聯絡人',
+      phone: document.getElementById('contact-phone').value.trim(),
+      note: document.getElementById('contact-note').value.trim(),
+    };
+    const next = [...(state.data.info.contacts || [])];
+    const idx = next.findIndex((c) => c.id === id);
+    if (idx >= 0) next[idx] = contactObj;
+    else next.push(contactObj);
+
+    await store.saveContacts(next);
+    closeModal('modal-contact');
+    showToast('已儲存聯絡人');
+  });
+
+  document.getElementById('btn-delete-contact').addEventListener('click', async () => {
+    const id = document.getElementById('contact-id').value;
+    if (!id) return;
+    if (confirm('確定要刪除這位聯絡人嗎？')) {
+      const next = (state.data.info.contacts || []).filter((c) => c.id !== id);
+      await store.saveContacts(next);
+      closeModal('modal-contact');
+      showToast('已刪除聯絡人');
+    }
+  });
+}
+
+// ==================== 啟動 ====================
+document.addEventListener('DOMContentLoaded', () => {
+  initFontSizeToggle();
+  bindUIEvents();
+  initAuth();
+});

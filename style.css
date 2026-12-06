@@ -1,0 +1,333 @@
+/* ============================================================
+   極簡行動版日式風格（手機優先・高留白・低雜訊）
+   ============================================================ */
+
+:root {
+  --bg: #FAFAF8;
+  --ink: #1C1F23;
+  --subink: #6B7280;
+  --torii: #C84B31;
+  --torii-dark: #A63A24;
+  --line: #ECEAE5;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 長輩友善「特大字體」 */
+html.font-large {
+  font-size: 19px;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--ink);
+  overscroll-behavior-y: contain;
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ==================== 歡迎頁快速稱呼 ==================== */
+.quick-name-btn {
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  color: var(--subink);
+  font-size: 0.85rem;
+  font-weight: 500;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.quick-name-btn:hover,
+.quick-name-btn:active {
+  border-color: var(--torii);
+  color: var(--torii);
+}
+
+/* ==================== 極簡底部導覽列 ==================== */
+.nav-tab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: #9CA3AF;
+  font-size: 0.72rem;
+  font-weight: 600;
+  transition: color 0.15s ease;
+}
+
+.nav-tab-btn.active {
+  color: var(--torii);
+}
+
+/* ==================== 極簡天數膠囊（單行輕巧） ==================== */
+.day-tab-btn {
+  flex-shrink: 0;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  color: var(--subink);
+  font-weight: 600;
+  font-size: 0.85rem;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.day-tab-btn.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #FFFFFF;
+}
+
+.day-tab-btn .day-sub {
+  font-size: 0.75rem;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.day-add-btn {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: transparent;
+  border: 1px dashed #D1CEC7;
+  color: var(--subink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.day-add-btn:hover {
+  border-color: var(--torii);
+  color: var(--torii);
+}
+
+/* ==================== 輕量底線分頁（分組／筆記篩選） ==================== */
+.seg-tab {
+  flex-shrink: 0;
+  padding: 0.5rem 0.1rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--subink);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.seg-tab.active {
+  color: var(--ink);
+  border-bottom-color: var(--torii);
+}
+
+/* ==================== 極簡時間軸行程列 ==================== */
+.timeline-row {
+  display: grid;
+  grid-template-columns: 3.4rem 1fr;
+  gap: 0.65rem;
+  align-items: start;
+}
+
+.timeline-time {
+  padding-top: 0.95rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.timeline-card {
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: 0.9rem 1rem;
+  transition: border-color 0.15s ease;
+}
+
+.timeline-card:active {
+  border-color: #D5D2CB;
+}
+
+/* ==================== 底部抽屜 Modal ==================== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(20, 22, 26, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  animation: fadeIn 0.15s ease;
+}
+
+@media (min-width: 640px) {
+  .modal-backdrop {
+    align-items: center;
+    padding: 1rem;
+  }
+}
+
+.modal-sheet {
+  width: 100%;
+  max-width: 480px;
+  max-height: 88dvh;
+  overflow-y: auto;
+  background: #FFFFFF;
+  border-radius: 1.4rem 1.4rem 0 0;
+  padding: 1.15rem 1.25rem calc(1.35rem + env(safe-area-inset-bottom, 0px));
+  animation: slideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 640px) {
+  .modal-sheet {
+    border-radius: 1.25rem;
+    padding: 1.35rem;
+  }
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.modal-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--subink);
+  background: var(--bg);
+}
+
+/* ==================== 表單元件 ==================== */
+.form-label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--subink);
+  margin-bottom: 0.3rem;
+}
+
+.form-input {
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.8rem;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 0.96rem;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.form-input:focus {
+  outline: none;
+  background: #FFFFFF;
+  border-color: var(--torii);
+}
+
+.btn-primary {
+  padding: 0.72rem 1.1rem;
+  border-radius: 0.85rem;
+  background: var(--torii);
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 0.95rem;
+  transition: background 0.15s ease;
+}
+
+.btn-primary:hover {
+  background: var(--torii-dark);
+}
+
+.btn-secondary {
+  padding: 0.72rem 1rem;
+  border-radius: 0.85rem;
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.btn-danger {
+  padding: 0.72rem 0.95rem;
+  border-radius: 0.85rem;
+  background: #FEF2F2;
+  color: #DC2626;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+/* ==================== Leaflet 簡潔數字標記 ==================== */
+.map-num-marker {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--torii);
+  color: #FFFFFF;
+  border: 2.5px solid #FFFFFF;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 13px;
+  font-family: "Noto Sans TC", sans-serif;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 0.9rem !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12) !important;
+  font-family: "Noto Sans TC", sans-serif !important;
+}
+
+.leaflet-popup-content {
+  margin: 11px 13px !important;
+  min-width: 190px;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.toast-item {
+  animation: fadeIn 0.18s ease;
+}

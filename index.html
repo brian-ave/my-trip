@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FAFAF8" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="日本家族遊" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="description" content="專為家族日本旅遊設計的極簡行動版行程、地圖、筆記與重要資訊手冊" />
+  <title>2026 東京家族旅行</title>
+
+  <!-- 資安防護：正式網域若誤用 HTTP 開啟，自動導向 HTTPS（本機與區域網路 Wi-Fi 測試除外） -->
+  <script>
+    (function () {
+      var host = window.location.hostname;
+      var isLocal =
+        host === 'localhost' ||
+        host === '127.0.0.1' ||
+        host === '[::1]' ||
+        host === '' ||
+        host.endsWith('.local') ||
+        /^192\.168\./.test(host) ||
+        /^10\./.test(host) ||
+        /^172\.(1[6-9]|2\d|3[0-1])\./.test(host);
+      if (!isLocal && window.location.protocol === 'http:') {
+        window.location.replace(
+          'https://' + window.location.host + window.location.pathname + window.location.search + window.location.hash
+        );
+      }
+    })();
+  </script>
+
+  <!-- PWA Manifest & Icon -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%23C84B31'/%3E%3Ccircle cx='96' cy='72' r='26' fill='%23FAF8F5'/%3E%3Cpath d='M36 146 L96 76 L156 146 Z' fill='%23FAF8F5'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%23C84B31'/%3E%3Ccircle cx='96' cy='72' r='26' fill='%23FAF8F5'/%3E%3Cpath d='M36 146 L96 76 L156 146 Z' fill='%23FAF8F5'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts: Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            washi: '#FAFAF8',
+            ink: '#1C1F23',
+            subink: '#6B7280',
+            muted: '#9CA3AF',
+            torii: '#C84B31',
+            toriiDark: '#A63A24',
+            matcha: '#2F6F4E',
+            indigoJp: '#2A4E82',
+            line: '#ECEAE5',
+          },
+          fontFamily: {
+            sans: ['"Noto Sans TC"', '-apple-system', 'BlinkMacSystemFont', '"PingFang TC"', '"Microsoft JhengHei"', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Leaflet CSS CDN -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+
+  <!-- 自訂樣式 -->
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="bg-washi text-ink font-sans antialiased">
+
+  <!-- ==================== 1. 極簡歡迎登入畫面 ==================== -->
+  <section id="auth-screen" class="min-h-dvh flex flex-col justify-center px-6 py-10 max-w-sm mx-auto hidden">
+    <div class="mb-8 text-center">
+      <div class="w-14 h-14 rounded-2xl bg-torii mx-auto flex items-center justify-center mb-4">
+        <svg viewBox="0 0 64 64" class="w-9 h-9" aria-hidden="true">
+          <circle cx="32" cy="22" r="8" fill="#FAFAF8" />
+          <path d="M12 49 L32 25 L52 49 Z" fill="#FAFAF8" />
+        </svg>
+      </div>
+      <h1 id="auth-trip-title" class="text-2xl font-bold tracking-tight text-ink">2026 東京家族旅行</h1>
+      <p id="auth-trip-subtitle" class="text-sm text-subink mt-1">15～18 人家族旅遊隨身手冊</p>
+    </div>
+
+    <form id="auth-form" class="space-y-4">
+      <div>
+        <label for="auth-passcode" class="block text-sm font-semibold text-ink mb-1.5">通關密碼</label>
+        <input
+          id="auth-passcode"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          required
+          placeholder="請輸入密碼（預設 2026）"
+          class="w-full px-4 py-3.5 text-base rounded-2xl bg-white border border-line focus:border-torii focus:outline-none transition"
+        />
+      </div>
+
+      <div>
+        <label for="auth-name" class="block text-sm font-semibold text-ink mb-1.5">您的稱呼</label>
+        <input
+          id="auth-name"
+          type="text"
+          maxlength="16"
+          required
+          placeholder="例如：爸爸、媽媽、小美"
+          class="w-full px-4 py-3.5 text-base rounded-2xl bg-white border border-line focus:border-torii focus:outline-none transition"
+        />
+        <div class="flex flex-wrap gap-1.5 mt-2" id="quick-name-chips">
+          <button type="button" data-name="爸爸" class="quick-name-btn">爸爸</button>
+          <button type="button" data-name="媽媽" class="quick-name-btn">媽媽</button>
+          <button type="button" data-name="阿公" class="quick-name-btn">阿公</button>
+          <button type="button" data-name="阿嬤" class="quick-name-btn">阿嬤</button>
+          <button type="button" data-name="領隊" class="quick-name-btn">領隊</button>
+        </div>
+      </div>
+
+      <p id="auth-error" class="text-sm text-red-600 font-medium hidden"></p>
+
+      <button
+        type="submit"
+        class="w-full py-3.5 mt-2 rounded-2xl bg-torii hover:bg-toriiDark active:scale-[0.99] text-white text-base font-bold transition"
+      >
+        進入行程手冊
+      </button>
+    </form>
+
+    <p class="text-center text-xs text-muted mt-6">
+      輸入一次自動記住，下次從 LINE 點開直接看
+    </p>
+  </section>
+
+  <!-- ==================== 2. 主應用程式（極簡手機版） ==================== -->
+  <div id="app-shell" class="min-h-dvh flex flex-col max-w-lg mx-auto hidden">
+
+    <!-- 精簡單行頂部列 -->
+    <header class="sticky top-0 z-30 bg-washi/95 backdrop-blur-md border-b border-line/80 px-4 pt-safe">
+      <div class="h-13 py-2.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500 shrink-0" title="連線狀態"></span>
+          <h1 id="header-trip-title" class="text-[1.05rem] font-bold text-ink truncate">2026 東京家族旅行</h1>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <button
+            id="btn-font-size"
+            type="button"
+            title="切換字體大小"
+            class="px-2.5 py-1.5 rounded-lg text-sm font-semibold text-subink hover:text-ink hover:bg-black/5 transition"
+          >
+            <span id="font-size-label">字體大</span>
+          </button>
+          <button
+            id="btn-user-profile"
+            type="button"
+            class="px-2.5 py-1.5 rounded-lg text-sm font-semibold text-ink hover:bg-black/5 transition flex items-center gap-1 max-w-[96px]"
+          >
+            <span id="current-user-name" class="truncate">家人</span>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-muted shrink-0"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-1 px-4 pt-3 pb-28">
+
+      <!-- ==================== TAB 1：行程 ==================== -->
+      <section id="tab-itinerary" class="tab-panel">
+        <!-- 極簡天數切換列 -->
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2" id="itinerary-day-tabs"></div>
+
+        <!-- 當天主題（單行輕量，點擊可編輯） -->
+        <div class="flex items-center justify-between gap-2 mt-2 mb-3">
+          <button id="btn-edit-day" type="button" class="flex items-center gap-1.5 text-left min-w-0 group">
+            <h2 id="active-day-title" class="text-lg font-bold text-ink truncate">載入中...</h2>
+            <i data-lucide="pencil" class="w-3.5 h-3.5 text-muted group-hover:text-torii shrink-0"></i>
+          </button>
+          <span id="active-day-date" class="text-xs font-medium text-subink shrink-0"></span>
+        </div>
+
+        <!-- 輕量分組篩選（文字底線風格，無多餘框線） -->
+        <div class="flex items-center gap-4 border-b border-line mb-4 overflow-x-auto no-scrollbar" id="group-filter-bar">
+          <button type="button" data-group="全部" class="seg-tab active">全部</button>
+          <button type="button" data-group="全員" class="seg-tab">全員</button>
+          <button type="button" data-group="A組" class="seg-tab">A組</button>
+          <button type="button" data-group="B組" class="seg-tab">B組</button>
+        </div>
+
+        <!-- 極簡時間軸行程列表 -->
+        <div id="itinerary-list" class="space-y-3"></div>
+      </section>
+
+      <!-- ==================== TAB 2：地圖 ==================== -->
+      <section id="tab-map" class="tab-panel hidden space-y-3">
+        <!-- 天數切換 -->
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="map-day-tabs"></div>
+
+        <!-- 地圖主畫面 -->
+        <div class="relative rounded-2xl overflow-hidden border border-line bg-white">
+          <div id="leaflet-map" class="w-full h-[54vh] min-h-[340px] max-h-[500px] z-10"></div>
+          <button
+            id="btn-map-fit"
+            type="button"
+            class="absolute bottom-3 right-3 z-20 px-3 py-1.5 rounded-full bg-white/95 shadow-sm border border-line text-xs font-bold text-ink flex items-center gap-1"
+          >
+            <i data-lucide="locate-fixed" class="w-3.5 h-3.5 text-torii"></i>
+            <span>全部景點</span>
+          </button>
+        </div>
+
+        <!-- 當天景點簡潔清單 -->
+        <div>
+          <div class="flex items-center justify-between px-1 mb-2">
+            <h3 id="map-list-heading" class="text-sm font-bold text-subink">當天路線順序</h3>
+            <span id="map-pin-count" class="text-xs text-muted"></span>
+          </div>
+          <div id="map-stops-list" class="bg-white rounded-2xl border border-line divide-y divide-line overflow-hidden"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3：筆記 ==================== -->
+      <section id="tab-notes" class="tab-panel hidden">
+        <!-- 輕量分類分頁 -->
+        <div class="flex items-center gap-4 border-b border-line mb-4 overflow-x-auto no-scrollbar" id="note-filter-bar">
+          <button type="button" data-category="全部" class="seg-tab active">全部</button>
+          <button type="button" data-category="集合公告" class="seg-tab">集合公告</button>
+          <button type="button" data-category="必吃美食" class="seg-tab">必吃美食</button>
+          <button type="button" data-category="必買清單" class="seg-tab">必買清單</button>
+          <button type="button" data-category="其他雜記" class="seg-tab">其他雜記</button>
+        </div>
+
+        <!-- 筆記列表 -->
+        <div id="notes-list" class="space-y-3"></div>
+      </section>
+
+      <!-- ==================== TAB 4：資訊 ==================== -->
+      <section id="tab-info" class="tab-panel hidden space-y-6">
+
+        <!-- 1. 住宿飯店（最常用放最上面，直接看計程車地址！） -->
+        <div>
+          <div class="flex items-center justify-between px-1 mb-2">
+            <h2 class="text-sm font-bold text-subink tracking-wide">住宿飯店</h2>
+            <button id="btn-add-hotel" type="button" class="text-sm font-semibold text-torii">+ 新增</button>
+          </div>
+          <div id="info-hotels-list" class="space-y-3"></div>
+        </div>
+
+        <!-- 2. 航班資訊 -->
+        <div>
+          <div class="flex items-center justify-between px-1 mb-2">
+            <h2 class="text-sm font-bold text-subink tracking-wide">航班資訊</h2>
+            <button id="btn-edit-flights" type="button" class="text-sm font-semibold text-torii">編輯</button>
+          </div>
+          <div id="info-flights-content" class="bg-white rounded-2xl border border-line divide-y divide-line overflow-hidden"></div>
+        </div>
+
+        <!-- 3. 緊急聯絡人與領隊電話 -->
+        <div>
+          <div class="flex items-center justify-between px-1 mb-2">
+            <h2 class="text-sm font-bold text-subink tracking-wide">領隊與緊急電話</h2>
+            <button id="btn-add-contact" type="button" class="text-sm font-semibold text-torii">+ 新增</button>
+          </div>
+          <div id="info-contacts-list" class="bg-white rounded-2xl border border-line divide-y divide-line overflow-hidden"></div>
+        </div>
+
+        <!-- 4. 極簡底部狀態列（不佔版面） -->
+        <div id="sync-footer" class="text-center pt-2 pb-4 space-y-1.5">
+          <p id="sync-label" class="text-xs text-muted">載入中...</p>
+          <button id="btn-reset-demo" type="button" class="text-xs text-subink underline hidden">
+            恢復預設 3 天範例資料
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- 浮動新增按鈕（僅在「行程」與「筆記」分頁顯示，拇指好按不佔上方空間） -->
+    <button
+      id="fab-add"
+      type="button"
+      aria-label="新增"
+      class="fixed right-4 bottom-[78px] z-30 h-12 px-4 rounded-full bg-torii hover:bg-toriiDark active:scale-95 text-white font-bold text-sm shadow-lg flex items-center gap-1.5 transition"
+    >
+      <i data-lucide="plus" class="w-5 h-5"></i>
+      <span id="fab-label">新增行程</span>
+    </button>
+
+    <!-- 極簡底部導覽列 -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-line pb-safe">
+      <div class="max-w-lg mx-auto grid grid-cols-4 h-[60px]">
+        <button type="button" data-tab="itinerary" class="nav-tab-btn active">
+          <i data-lucide="calendar-days" class="w-5 h-5"></i>
+          <span>行程</span>
+        </button>
+        <button type="button" data-tab="map" class="nav-tab-btn">
+          <i data-lucide="map-pin" class="w-5 h-5"></i>
+          <span>地圖</span>
+        </button>
+        <button type="button" data-tab="notes" class="nav-tab-btn">
+          <i data-lucide="sticky-note" class="w-5 h-5"></i>
+          <span>筆記</span>
+        </button>
+        <button type="button" data-tab="info" class="nav-tab-btn">
+          <i data-lucide="info" class="w-5 h-5"></i>
+          <span>資訊</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ==================== MODALS（所有表單都收在底部抽屜） ==================== -->
+
+  <!-- Modal 1：新增／編輯行程 -->
+  <div id="modal-itinerary" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="modal-itinerary-title" class="text-base font-bold text-ink">新增行程</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="modal-itinerary">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-itinerary" class="space-y-3.5">
+        <input type="hidden" id="itinerary-id" />
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="itinerary-day" class="form-label">天數</label>
+            <select id="itinerary-day" class="form-input" required></select>
+          </div>
+          <div>
+            <label for="itinerary-time" class="form-label">時間 *</label>
+            <input id="itinerary-time" type="time" class="form-input" required value="09:00" />
+          </div>
+        </div>
+
+        <div>
+          <label for="itinerary-title" class="form-label">地點名稱 *</label>
+          <input id="itinerary-title" type="text" class="form-input" required placeholder="例：淺草寺雷門" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="itinerary-category" class="form-label">分類</label>
+            <select id="itinerary-category" class="form-input">
+              <option value="景點">景點</option>
+              <option value="美食">美食</option>
+              <option value="購物">購物</option>
+              <option value="交通">交通</option>
+              <option value="住宿">住宿</option>
+            </select>
+          </div>
+          <div>
+            <label for="itinerary-group" class="form-label">分組</label>
+            <select id="itinerary-group" class="form-input">
+              <option value="全員">全員</option>
+              <option value="A組">A組</option>
+              <option value="B組">B組</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="itinerary-note" class="form-label">簡短備註</label>
+          <textarea id="itinerary-note" rows="2" class="form-input" placeholder="集合位置、訂位資訊等"></textarea>
+        </div>
+
+        <div>
+          <label for="itinerary-maps-url" class="form-label">Google Maps 連結（選填）</label>
+          <input id="itinerary-maps-url" type="url" class="form-input" placeholder="留空會自動用地點名稱導航" />
+        </div>
+
+        <details class="rounded-xl bg-washi border border-line px-3 py-2.5">
+          <summary class="text-xs font-semibold text-subink cursor-pointer">選填：地圖座標（緯度／經度）</summary>
+          <div class="grid grid-cols-2 gap-2.5 mt-2.5">
+            <input id="itinerary-lat" type="number" step="any" class="form-input text-sm py-2" placeholder="緯度 例 35.7148" />
+            <input id="itinerary-lng" type="number" step="any" class="form-input text-sm py-2" placeholder="經度 例 139.7967" />
+          </div>
+        </details>
+
+        <div class="flex items-center gap-2.5 pt-2">
+          <button type="button" id="btn-delete-itinerary" class="btn-danger hidden">刪除</button>
+          <button type="button" class="btn-secondary flex-1" data-close-modal="modal-itinerary">取消</button>
+          <button type="submit" class="btn-primary flex-1">儲存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2：新增／編輯天數 -->
+  <div id="modal-day" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="modal-day-title" class="text-base font-bold text-ink">新增天數</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="modal-day">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-day" class="space-y-3.5">
+        <input type="hidden" id="day-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="day-number" class="form-label">第幾天 *</label>
+            <input id="day-number" type="number" min="1" max="30" class="form-input" required />
+          </div>
+          <div>
+            <label for="day-date" class="form-label">日期</label>
+            <input id="day-date" type="text" class="form-input" placeholder="例：4/13 (一)" />
+          </div>
+        </div>
+        <div>
+          <label for="day-title" class="form-label">當天主題 *</label>
+          <input id="day-title" type="text" class="form-input" required placeholder="例：鎌倉江之島慢遊" />
+        </div>
+        <div class="flex items-center gap-2.5 pt-2">
+          <button type="button" id="btn-delete-day" class="btn-danger hidden">刪除</button>
+          <button type="button" class="btn-secondary flex-1" data-close-modal="modal-day">取消</button>
+          <button type="submit" class="btn-primary flex-1">儲存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 3：新增／編輯筆記 -->
+  <div id="modal-note" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="modal-note-title" class="text-base font-bold text-ink">新增筆記</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="modal-note">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-note" class="space-y-3.5">
+        <input type="hidden" id="note-id" />
+        <div>
+          <label for="note-category" class="form-label">分類</label>
+          <select id="note-category" class="form-input">
+            <option value="集合公告">集合公告</option>
+            <option value="必吃美食">必吃美食</option>
+            <option value="必買清單">必買清單</option>
+            <option value="其他雜記">其他雜記</option>
+          </select>
+        </div>
+        <div>
+          <label for="note-content" class="form-label">內容 *</label>
+          <textarea id="note-content" rows="4" class="form-input" required placeholder="輸入集合時間、必吃或必買項目..."></textarea>
+        </div>
+        <label class="flex items-center gap-2.5 py-1 cursor-pointer">
+          <input id="note-pinned" type="checkbox" class="w-4 h-4 accent-torii rounded" />
+          <span class="text-sm font-semibold text-ink">置頂顯示（重要集合通知用）</span>
+        </label>
+        <div class="flex items-center gap-2.5 pt-2">
+          <button type="button" id="btn-delete-note" class="btn-danger hidden">刪除</button>
+          <button type="button" class="btn-secondary flex-1" data-close-modal="modal-note">取消</button>
+          <button type="submit" class="btn-primary flex-1">儲存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 4：編輯航班 -->
+  <div id="modal-flight" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="text-base font-bold text-ink">編輯航班資訊</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="modal-flight">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-flight" class="space-y-4">
+        <div class="space-y-2.5">
+          <p class="text-xs font-bold text-indigoJp">去程航班</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <input id="out-airline" type="text" class="form-input" placeholder="班機 例：長榮 BR198" required />
+            <input id="out-date" type="text" class="form-input" placeholder="日期 例：4/10 (五)" required />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <input id="out-dep" type="text" class="form-input" placeholder="起飛 例：08:50 桃園 T2" required />
+            <input id="out-arr" type="text" class="form-input" placeholder="抵達 例：13:15 成田 T1" required />
+          </div>
+          <input id="out-note" type="text" class="form-input" placeholder="去程備註（集合櫃檯等）" />
+        </div>
+
+        <div class="space-y-2.5 pt-3 border-t border-line">
+          <p class="text-xs font-bold text-torii">回程航班</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <input id="ret-airline" type="text" class="form-input" placeholder="班機 例：長榮 BR197" required />
+            <input id="ret-date" type="text" class="form-input" placeholder="日期 例：4/12 (日)" required />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <input id="ret-dep" type="text" class="form-input" placeholder="起飛 例：14:15 成田 T1" required />
+            <input id="ret-arr" type="text" class="form-input" placeholder="抵達 例：16:55 桃園 T2" required />
+          </div>
+          <input id="ret-note" type="text" class="form-input" placeholder="回程備註" />
+        </div>
+
+        <div class="flex items-center gap-2.5 pt-1">
+          <button type="button" class="btn-secondary flex-1" data-close-modal="modal-flight">取消</button>
+          <button type="submit" class="btn-primary flex-1">儲存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 5：新增／編輯飯店 -->
+  <div id="modal-hotel" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="modal-hotel-title" class="text-base font-bold text-ink">住宿飯店</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="modal-hotel">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-hotel" class="space-y-3.5">
+        <input type="hidden" id="hotel-id" />
+        <div>
+          <label for="hotel-name-zh" class="form-label">飯店中文名稱 *</label>
+          <input id="hotel-name-zh" type="text" class="form-input" required placeholder="例：淺草豪景飯店" />
+        </div>
+        <div>
+          <label for="hotel-name-jp" class="form-label">日文名稱（給司機看）*</label>
+          <input id="hotel-name-jp" type="text" class="form-input" required placeholder="例：浅草ビューホテル" />
+        </div>
+        <div>
+          <label for="hotel-address-jp" class="form-label">日文地址（給司機看）*</label>
+          <textarea id="hotel-address-jp" rows="2" class="form-input" required placeholder="例：〒111-8765 東京都台東区西浅草3-17-1"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="hotel-phone" class="form-label">電話</label>
+            <input id="hotel-phone" type="tel" class="form-input" placeholder="+81-3-3847-1111" />
+          </div>
+          <div>
+            <label for="hotel-dates" class="form-label">入住日期</label>
+            <input id="hotel-dates" type="text" class="form-input" placeholder="4/10～4/12" />
+          </div>
+        </div>
+        <div>
+          <label for="hotel-note" class="form-label">備註</label>
+          <input id="hotel-note" type="text" class="form-input" placeholder="15:00 入住／11:00 退房" />
+        </div>
+        <div>
+          <label for="hotel-maps-url" class="form-label">Google Maps 連結（選填）</label>
+          <input id="hotel-maps-url" type="url" class="form-input" placeholder="留空會自動搜尋飯店" />
+        </div>
+        <div class="flex items-center gap-2.5 pt-2">
+          <button type="button" id="btn-delete-hotel" class="btn-danger hidden">刪除</button>
+          <button type="button" class="btn-secondary flex-1" data-close-modal="modal-hotel">取消</button>
+          <button type="submit" class="btn-primary flex-1">儲存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 6：新增／編輯聯絡人 -->
+  <div id="modal-contact" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="modal-contact-title" class="text-base font-bold text-ink">緊急聯絡人</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="modal-contact">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-contact" class="space-y-3.5">
+        <input type="hidden" id="contact-id" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="contact-name" class="form-label">姓名／單位 *</label>
+            <input id="contact-name" type="text" class="form-input" required placeholder="例：大哥" />
+          </div>
+          <div>
+            <label for="contact-role" class="form-label">身分</label>
+            <input id="contact-role" type="text" class="form-input" placeholder="例：領隊、緊急" />
+          </div>
+        </div>
+        <div>
+          <label for="contact-phone" class="form-label">電話號碼 *</label>
+          <input id="contact-phone" type="tel" class="form-input" required placeholder="+886-912-345-678" />
+        </div>
+        <div>
+          <label for="contact-note" class="form-label">備註</label>
+          <input id="contact-note" type="text" class="form-input" placeholder="迷路隨時撥打" />
+        </div>
+        <div class="flex items-center gap-2.5 pt-2">
+          <button type="button" id="btn-delete-contact" class="btn-danger hidden">刪除</button>
+          <button type="button" class="btn-secondary flex-1" data-close-modal="modal-contact">取消</button>
+          <button type="submit" class="btn-primary flex-1">儲存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 7：全螢幕「給計程車司機看（放大日文地址）」 -->
+  <div id="modal-taxi" class="fixed inset-0 z-50 bg-ink text-white flex flex-col justify-between p-6 pt-safe pb-safe hidden" role="dialog" aria-modal="true">
+    <div class="flex items-center justify-between">
+      <span class="text-sm font-semibold text-white/80">計程車專用卡</span>
+      <button
+        type="button"
+        data-close-modal="modal-taxi"
+        class="px-4 py-2 rounded-full bg-white/15 text-white font-bold text-sm flex items-center gap-1"
+      >
+        <i data-lucide="x" class="w-4 h-4"></i>
+        <span>關閉</span>
+      </button>
+    </div>
+
+    <div class="my-auto py-4">
+      <div class="bg-white text-ink rounded-3xl p-6 space-y-5">
+        <p class="text-lg font-bold text-torii leading-snug">
+          運転手様、こちらのホテルまでお願いします。
+        </p>
+
+        <div>
+          <p id="taxi-hotel-jp" class="text-3xl font-bold text-ink leading-tight break-words"></p>
+          <p id="taxi-hotel-zh" class="text-sm text-subink mt-1"></p>
+        </div>
+
+        <div class="bg-washi rounded-2xl p-4 border border-line">
+          <p class="text-xs font-semibold text-subink mb-1">住所</p>
+          <p id="taxi-address-jp" class="text-2xl font-bold text-ink leading-snug break-words"></p>
+        </div>
+
+        <div id="taxi-phone-wrap" class="flex items-center justify-between gap-3 pt-1">
+          <div>
+            <p class="text-xs text-subink">TEL</p>
+            <p id="taxi-phone" class="text-xl font-bold text-indigoJp"></p>
+          </div>
+          <a id="taxi-tel-link" href="#" class="px-4 py-2 rounded-xl bg-matcha text-white font-bold text-sm shrink-0">
+            撥打飯店
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <p class="text-center text-xs text-white/60">請將螢幕調亮後直接拿給司機看</p>
+  </div>
+
+  <!-- Modal 8：我的稱呼 -->
+  <div id="modal-profile" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 class="text-base font-bold text-ink">修改稱呼</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="modal-profile">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-profile" class="space-y-4">
+        <div>
+          <label for="profile-name" class="form-label">顯示稱呼</label>
+          <input id="profile-name" type="text" maxlength="16" class="form-input" required />
+        </div>
+        <div class="flex items-center gap-2.5">
+          <button type="button" id="btn-logout" class="btn-danger">登出</button>
+          <button type="submit" class="btn-primary flex-1">儲存稱呼</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast 輕提示 -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 w-[86%] max-w-xs pointer-events-none space-y-2"></div>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Leaflet JS CDN -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <!-- 主程式 (ES Module) -->
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
