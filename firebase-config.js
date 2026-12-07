@@ -23,12 +23,13 @@ export const APP_CONFIG = {
 };
 
 export const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID",
+  apiKey: "AIzaSyAlmlOaZxg0eEKYlJFe50laF9cYgHT5Bak",
+  authDomain: "my-trip-1df3a.firebaseapp.com",
+  projectId: "my-trip-1df3a",
+  storageBucket: "my-trip-1df3a.firebasestorage.app",
+  messagingSenderId: "880890186062",
+  appId: "1:880890186062:web:b86fcc54effaf9a832b61f",
+  measurementId: "G-K4B264YGYN"
 };
 
 /**
