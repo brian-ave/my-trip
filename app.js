@@ -12,11 +12,32 @@ const LOCAL_USER_KEY = 'jp_family_trip_user_v1';
 const LOCAL_DATA_KEY = 'jp_family_trip_data_v1';
 const LOCAL_FONT_KEY = 'jp_family_trip_font_large_v1';
 
-const GROUP_TEXT_STYLE = {
-  全員: 'text-subink',
-  A組: 'text-matcha font-bold',
-  B組: 'text-torii font-bold',
+const GROUP_COLOR_META = {
+  matcha: { dot: 'bg-matcha', text: 'text-matcha font-bold' },
+  torii: { dot: 'bg-torii', text: 'text-torii font-bold' },
+  indigo: { dot: 'bg-indigoJp', text: 'text-indigoJp font-bold' },
+  amber: { dot: 'bg-amber-600', text: 'text-amber-700 font-bold' },
+  slate: { dot: 'bg-slate-600', text: 'text-slate-700 font-bold' },
 };
+
+function createDefaultGroups() {
+  return [
+    {
+      id: 'grp-a',
+      name: 'A組',
+      subtitle: '長輩悠閒步調',
+      color: 'matcha',
+      members: ['阿公', '阿嬤', '爸爸', '媽媽', '大姑', '大姑丈'],
+    },
+    {
+      id: 'grp-b',
+      name: 'B組',
+      subtitle: '年輕逛街活力',
+      color: 'torii',
+      members: ['大哥', '大嫂', '小美', '阿明', '小華', '弟弟'],
+    },
+  ];
+}
 
 // ==================== 內建 3 天東京家族旅遊範例資料 ====================
 function createSampleData() {
@@ -239,6 +260,7 @@ function createSampleData() {
           mapsUrl: 'https://www.google.com/maps/search/?api=1&query=浅草ビューホテル',
         },
       ],
+      groups: createDefaultGroups(),
       contacts: [
         {
           id: 'contact-1',
@@ -288,9 +310,11 @@ const state = {
     info: {
       flights: { outbound: {}, returnFlight: {} },
       hotels: [],
+      groups: createDefaultGroups(),
       contacts: [],
     },
   },
+  editingGroupMembers: [],
   map: null,
   mapMarkersLayer: null,
   mapRouteLayer: null,
@@ -366,6 +390,17 @@ function showToast(message, type = 'success') {
   }, 2000);
 }
 
+function getGroupTextStyle(groupName) {
+  if (!groupName || groupName === '全員') return 'text-subink';
+  const found = (state.data.info.groups || []).find((g) => g.name === groupName);
+  const colorKey = found?.color || 'indigo';
+  return (GROUP_COLOR_META[colorKey] || GROUP_COLOR_META.indigo).text;
+}
+
+function getGroupDotClass(colorKey) {
+  return (GROUP_COLOR_META[colorKey] || GROUP_COLOR_META.matcha).dot;
+}
+
 // ==================== 資料存取層（Firebase / LocalStorage 雙模式） ====================
 function loadLocalData() {
   try {
@@ -373,6 +408,9 @@ function loadLocalData() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && Array.isArray(parsed.days) && parsed.info) {
+        if (!Array.isArray(parsed.info.groups)) {
+          parsed.info.groups = createDefaultGroups();
+        }
         return parsed;
       }
     }
@@ -464,11 +502,20 @@ async function initDataStore() {
     });
 
     fb.onSnapshot(fb.collection(db, 'trip_info'), (snap) => {
+      let hasGroupsDoc = false;
       snap.docs.forEach((d) => {
         if (d.id === 'flights') state.data.info.flights = d.data();
         if (d.id === 'hotels') state.data.info.hotels = d.data().items || [];
         if (d.id === 'contacts') state.data.info.contacts = d.data().items || [];
+        if (d.id === 'groups') {
+          state.data.info.groups = d.data().items || [];
+          hasGroupsDoc = true;
+        }
       });
+      if (!hasGroupsDoc && !Array.isArray(state.data.info.groups)) {
+        state.data.info.groups = createDefaultGroups();
+      }
+      renderItinerary();
       renderInfo();
     });
 
@@ -502,6 +549,7 @@ async function seedFirestoreIfEmpty() {
   sample.notes.forEach((n) => tasks.push(fb.setDoc(fb.doc(fb.db, 'notes', n.id), n)));
   tasks.push(fb.setDoc(fb.doc(fb.db, 'trip_info', 'flights'), sample.info.flights));
   tasks.push(fb.setDoc(fb.doc(fb.db, 'trip_info', 'hotels'), { items: sample.info.hotels }));
+  tasks.push(fb.setDoc(fb.doc(fb.db, 'trip_info', 'groups'), { items: sample.info.groups }));
   tasks.push(fb.setDoc(fb.doc(fb.db, 'trip_info', 'contacts'), { items: sample.info.contacts }));
   tasks.push(fb.setDoc(metaRef, { seededAt: Date.now() }));
   await Promise.all(tasks);
@@ -612,6 +660,17 @@ const store = {
     } else {
       state.data.info.contacts = contactsArr;
       saveLocalData();
+      renderInfo();
+    }
+  },
+
+  async saveGroups(groupsArr) {
+    if (state.mode === 'firebase') {
+      await fb.setDoc(fb.doc(fb.db, 'trip_info', 'groups'), { items: groupsArr });
+    } else {
+      state.data.info.groups = groupsArr;
+      saveLocalData();
+      renderItinerary();
       renderInfo();
     }
   },
@@ -798,8 +857,59 @@ function renderDayTabs(containerId, showAddButton = true) {
 }
 
 // ==================== 渲染 TAB 1：極簡每日行程 ====================
+function renderGroupFilterBar() {
+  const bar = document.getElementById('group-filter-bar');
+  const membersBar = document.getElementById('active-group-members-bar');
+  const membersText = document.getElementById('active-group-members-text');
+  if (!bar) return;
+
+  const groups = state.data.info.groups || [];
+  const validNames = new Set(['全部', '全員', ...groups.map((g) => g.name)]);
+  if (!validNames.has(state.groupFilter)) {
+    state.groupFilter = '全部';
+  }
+
+  const tabs = [
+    { key: '全部', label: '全部' },
+    { key: '全員', label: '全員' },
+    ...groups.map((g) => ({ key: g.name, label: g.name })),
+  ];
+
+  bar.innerHTML = tabs
+    .map(
+      (t) => `
+        <button type="button" data-group="${escapeHtml(t.key)}" class="seg-tab ${state.groupFilter === t.key ? 'active' : ''}">
+          ${escapeHtml(t.label)}
+        </button>
+      `
+    )
+    .join('');
+
+  bar.querySelectorAll('[data-group]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.groupFilter = btn.dataset.group;
+      renderItinerary();
+    });
+  });
+
+  // 選中某自訂小組時，顯示極簡單行成員名單
+  const activeGroupObj = groups.find((g) => g.name === state.groupFilter);
+  if (membersBar && membersText) {
+    if (activeGroupObj) {
+      const members = activeGroupObj.members || [];
+      const memberStr = members.length > 0 ? members.join('、') : '尚未加入成員';
+      const sub = activeGroupObj.subtitle ? `（${activeGroupObj.subtitle}）` : '';
+      membersText.innerHTML = `<span class="font-bold text-ink">${escapeHtml(activeGroupObj.name)}${escapeHtml(sub)}・${members.length}人：</span>${escapeHtml(memberStr)}`;
+      membersBar.classList.remove('hidden');
+    } else {
+      membersBar.classList.add('hidden');
+    }
+  }
+}
+
 function renderItinerary() {
   renderDayTabs('itinerary-day-tabs', true);
+  renderGroupFilterBar();
 
   const days = sortDays(state.data.days);
   const currentDay = days.find((d) => d.id === state.activeDayId);
@@ -835,7 +945,7 @@ function renderItinerary() {
 
   listEl.innerHTML = items
     .map((item) => {
-      const grpStyle = GROUP_TEXT_STYLE[item.group] || 'text-subink';
+      const grpStyle = getGroupTextStyle(item.group);
       const mapHref = getGoogleMapsUrl(item.title, item.mapsUrl);
 
       return `
@@ -1252,7 +1362,51 @@ function renderInfo() {
     `;
   }
 
-  // 3. 領隊與緊急聯絡人（極簡列表）
+  // 3. 分組與成員名單
+  const groupsEl = document.getElementById('info-groups-list');
+  if (groupsEl) {
+    const groups = state.data.info.groups || [];
+    if (groups.length === 0) {
+      groupsEl.innerHTML = `<p class="p-4 text-sm text-subink text-center">尚未建立分組，點右上角「+ 新增小組」即可開始分組</p>`;
+    } else {
+      groupsEl.innerHTML = groups
+        .map((g) => {
+          const members = g.members || [];
+          const dotClass = getGroupDotClass(g.color);
+          const memberChips =
+            members.length > 0
+              ? members.map((m) => `<span class="member-chip-readonly">${escapeHtml(m)}</span>`).join('')
+              : `<span class="text-xs text-muted">尚未加入成員</span>`;
+
+          return `
+            <div class="p-4 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full ${dotClass} shrink-0"></span>
+                  <h3 class="text-base font-bold text-ink">${escapeHtml(g.name)}</h3>
+                  <span class="text-xs font-semibold text-subink">${members.length} 人</span>
+                  ${g.subtitle ? `<span class="text-xs text-muted">· ${escapeHtml(g.subtitle)}</span>` : ''}
+                </div>
+                <button type="button" data-edit-group="${escapeHtml(g.id)}" class="text-xs font-medium text-muted hover:text-torii shrink-0">編輯</button>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${memberChips}
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+
+      groupsEl.querySelectorAll('[data-edit-group]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const g = groups.find((x) => x.id === btn.dataset.editGroup);
+          if (g) openGroupModal(g);
+        });
+      });
+    }
+  }
+
+  // 4. 領隊與緊急聯絡人（極簡列表）
   const contactsEl = document.getElementById('info-contacts-list');
   if (contactsEl) {
     if (!contacts || contacts.length === 0) {
@@ -1327,13 +1481,28 @@ function openItineraryModal(item) {
     .map((d) => `<option value="${escapeHtml(d.id)}">Day ${escapeHtml(d.dayNumber)} ${escapeHtml(d.date || '')}</option>`)
     .join('');
 
+  // 動態載入小組選項（全員 + 所有自訂小組）
+  const groupSelect = document.getElementById('itinerary-group');
+  const groups = state.data.info.groups || [];
+  const groupOptions = ['全員', ...groups.map((g) => g.name)];
+  if (item?.group && !groupOptions.includes(item.group)) {
+    groupOptions.push(item.group);
+  }
+  groupSelect.innerHTML = groupOptions
+    .map((name) => {
+      const g = groups.find((x) => x.name === name);
+      const label = g && g.subtitle ? `${name}（${g.subtitle}）` : name;
+      return `<option value="${escapeHtml(name)}">${escapeHtml(label)}</option>`;
+    })
+    .join('');
+
   document.getElementById('modal-itinerary-title').textContent = item ? '編輯行程' : '新增行程';
   document.getElementById('itinerary-id').value = item?.id || '';
   daySelect.value = item?.dayId || state.activeDayId || days[0]?.id || '';
   document.getElementById('itinerary-time').value = item?.time || '09:00';
   document.getElementById('itinerary-title').value = item?.title || '';
   document.getElementById('itinerary-category').value = item?.category || '景點';
-  document.getElementById('itinerary-group').value = item?.group || '全員';
+  groupSelect.value = item?.group || '全員';
   document.getElementById('itinerary-note').value = item?.note || '';
   document.getElementById('itinerary-maps-url').value = item?.mapsUrl || '';
   document.getElementById('itinerary-lat').value = item?.lat ?? '';
@@ -1411,6 +1580,73 @@ function openContactModal(contact) {
   openModal('modal-contact');
 }
 
+function renderEditingGroupMembers() {
+  const wrap = document.getElementById('group-members-chips');
+  const countEl = document.getElementById('group-member-count');
+  if (!wrap || !countEl) return;
+
+  countEl.textContent = String(state.editingGroupMembers.length);
+
+  if (state.editingGroupMembers.length === 0) {
+    wrap.innerHTML = `<span class="text-xs text-muted self-center">尚未加入成員，請在下方輸入名字</span>`;
+    return;
+  }
+
+  wrap.innerHTML = state.editingGroupMembers
+    .map(
+      (name, idx) => `
+        <span class="member-chip">
+          <span>${escapeHtml(name)}</span>
+          <button type="button" data-remove-member="${idx}" class="text-muted hover:text-red-600 leading-none px-0.5" aria-label="移除 ${escapeHtml(name)}">×</button>
+        </span>
+      `
+    )
+    .join('');
+
+  wrap.querySelectorAll('[data-remove-member]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.removeMember);
+      if (Number.isInteger(idx) && idx >= 0) {
+        state.editingGroupMembers.splice(idx, 1);
+        renderEditingGroupMembers();
+      }
+    });
+  });
+}
+
+function appendMembersFromInput() {
+  const input = document.getElementById('group-member-input');
+  if (!input) return;
+  const raw = input.value.trim();
+  if (!raw) return;
+
+  const parts = raw
+    .split(/[,，、\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  parts.forEach((name) => {
+    if (!state.editingGroupMembers.includes(name)) {
+      state.editingGroupMembers.push(name);
+    }
+  });
+  input.value = '';
+  renderEditingGroupMembers();
+}
+
+function openGroupModal(group) {
+  document.getElementById('modal-group-title').textContent = group ? `編輯 ${group.name}` : '新增小組';
+  document.getElementById('group-id').value = group?.id || '';
+  document.getElementById('group-name').value = group?.name || '';
+  document.getElementById('group-subtitle').value = group?.subtitle || '';
+  document.getElementById('group-color').value = group?.color || 'matcha';
+  document.getElementById('group-member-input').value = '';
+  state.editingGroupMembers = Array.isArray(group?.members) ? [...group.members] : [];
+  renderEditingGroupMembers();
+  document.getElementById('btn-delete-group').classList.toggle('hidden', !group);
+  openModal('modal-group');
+}
+
 function openTaxiModal(hotel) {
   document.getElementById('taxi-hotel-jp').textContent = hotel.nameJp || hotel.nameZh || '';
   document.getElementById('taxi-hotel-zh').textContent = hotel.nameZh || '';
@@ -1459,13 +1695,17 @@ function bindUIEvents() {
     }
   });
 
-  // Tab 1：分組篩選 & 編輯當天
-  document.querySelectorAll('#group-filter-bar .seg-tab').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.groupFilter = btn.dataset.group;
-      document.querySelectorAll('#group-filter-bar .seg-tab').forEach((b) => b.classList.toggle('active', b === btn));
-      renderItinerary();
-    });
+  // Tab 1：管理小組、編輯當前小組 & 編輯當天
+  document.getElementById('btn-manage-groups').addEventListener('click', () => {
+    switchTab('info');
+    setTimeout(() => {
+      document.getElementById('info-groups-list')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+  });
+
+  document.getElementById('btn-edit-active-group').addEventListener('click', () => {
+    const active = (state.data.info.groups || []).find((g) => g.name === state.groupFilter);
+    if (active) openGroupModal(active);
   });
 
   document.getElementById('btn-edit-day').addEventListener('click', () => {
@@ -1488,7 +1728,17 @@ function bindUIEvents() {
   // Tab 4：資訊編輯按鈕
   document.getElementById('btn-edit-flights').addEventListener('click', () => openFlightModal());
   document.getElementById('btn-add-hotel').addEventListener('click', () => openHotelModal(null));
+  document.getElementById('btn-add-group').addEventListener('click', () => openGroupModal(null));
   document.getElementById('btn-add-contact').addEventListener('click', () => openContactModal(null));
+
+  // 小組 Modal 內加入成員按鈕與 Enter 快捷
+  document.getElementById('btn-add-group-member').addEventListener('click', () => appendMembersFromInput());
+  document.getElementById('group-member-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      appendMembersFromInput();
+    }
+  });
 
   document.getElementById('btn-reset-demo').addEventListener('click', () => {
     if (confirm('確定要恢復為預設 3 天範例資料嗎？')) {
@@ -1708,6 +1958,80 @@ function bindUIEvents() {
       await store.saveContacts(next);
       closeModal('modal-contact');
       showToast('已刪除聯絡人');
+    }
+  });
+
+  // 7. 小組與成員名單
+  document.getElementById('form-group').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    // 若輸入框尚有未點「加入」的名字，自動一併收進名單
+    appendMembersFromInput();
+
+    const id = document.getElementById('group-id').value || generateId('grp');
+    const name = document.getElementById('group-name').value.trim();
+    if (!name) return;
+
+    if (name === '全部' || name === '全員') {
+      showToast('「全部」與「全員」為系統保留名稱，請換一個小組名', 'error');
+      return;
+    }
+
+    const existingList = [...(state.data.info.groups || [])];
+    const duplicate = existingList.find((g) => g.name === name && g.id !== id);
+    if (duplicate) {
+      showToast(`已有重複的小組名稱「${name}」`, 'error');
+      return;
+    }
+
+    const oldGroup = existingList.find((g) => g.id === id);
+    const oldName = oldGroup?.name;
+
+    const groupObj = {
+      id,
+      name,
+      subtitle: document.getElementById('group-subtitle').value.trim(),
+      color: document.getElementById('group-color').value || 'matcha',
+      members: [...state.editingGroupMembers],
+    };
+
+    const idx = existingList.findIndex((g) => g.id === id);
+    if (idx >= 0) existingList[idx] = groupObj;
+    else existingList.push(groupObj);
+
+    await store.saveGroups(existingList);
+
+    // 若小組改名，同步更新原本掛在該小組的行程
+    if (oldName && oldName !== name) {
+      const affected = state.data.itinerary.filter((it) => it.group === oldName);
+      await Promise.all(affected.map((it) => store.saveItineraryItem({ ...it, group: name })));
+      if (state.groupFilter === oldName) {
+        state.groupFilter = name;
+      }
+    }
+
+    closeModal('modal-group');
+    showToast(`已儲存「${name}」`);
+  });
+
+  document.getElementById('btn-delete-group').addEventListener('click', async () => {
+    const id = document.getElementById('group-id').value;
+    if (!id) return;
+    const target = (state.data.info.groups || []).find((g) => g.id === id);
+    if (!target) return;
+
+    if (confirm(`確定要刪除「${target.name}」嗎？原本歸屬此小組的行程會改回「全員」。`)) {
+      const next = (state.data.info.groups || []).filter((g) => g.id !== id);
+      await store.saveGroups(next);
+
+      // 同步將原屬於此小組的行程改回「全員」
+      const affected = state.data.itinerary.filter((it) => it.group === target.name);
+      await Promise.all(affected.map((it) => store.saveItineraryItem({ ...it, group: '全員' })));
+
+      if (state.groupFilter === target.name) {
+        state.groupFilter = '全部';
+      }
+      closeModal('modal-group');
+      showToast(`已刪除「${target.name}」`);
     }
   });
 }

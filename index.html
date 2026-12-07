@@ -185,12 +185,24 @@
           <span id="active-day-date" class="text-xs font-medium text-subink shrink-0"></span>
         </div>
 
-        <!-- 輕量分組篩選（文字底線風格，無多餘框線） -->
-        <div class="flex items-center gap-4 border-b border-line mb-4 overflow-x-auto no-scrollbar" id="group-filter-bar">
-          <button type="button" data-group="全部" class="seg-tab active">全部</button>
-          <button type="button" data-group="全員" class="seg-tab">全員</button>
-          <button type="button" data-group="A組" class="seg-tab">A組</button>
-          <button type="button" data-group="B組" class="seg-tab">B組</button>
+        <!-- 輕量分組篩選（動態依小組清單渲染） -->
+        <div class="flex items-center justify-between gap-2 border-b border-line mb-3">
+          <div class="flex items-center gap-4 overflow-x-auto no-scrollbar" id="group-filter-bar">
+            <!-- 由 JS 動態渲染：全部 / 全員 / 各小組 -->
+          </div>
+          <button
+            id="btn-manage-groups"
+            type="button"
+            class="shrink-0 text-xs font-semibold text-subink hover:text-torii pb-2 pl-2 transition"
+          >
+            小組名單
+          </button>
+        </div>
+
+        <!-- 選中特定小組時顯示該組成員名單（極簡單行） -->
+        <div id="active-group-members-bar" class="mb-3 px-3 py-2 rounded-xl bg-white border border-line flex items-center justify-between gap-2 text-xs hidden">
+          <p id="active-group-members-text" class="text-subink leading-relaxed"></p>
+          <button id="btn-edit-active-group" type="button" class="shrink-0 font-semibold text-torii">編輯</button>
         </div>
 
         <!-- 極簡時間軸行程列表 -->
@@ -261,7 +273,16 @@
           <div id="info-flights-content" class="bg-white rounded-2xl border border-line divide-y divide-line overflow-hidden"></div>
         </div>
 
-        <!-- 3. 緊急聯絡人與領隊電話 -->
+        <!-- 3. 分組與成員名單 -->
+        <div>
+          <div class="flex items-center justify-between px-1 mb-2">
+            <h2 class="text-sm font-bold text-subink tracking-wide">分組與成員名單</h2>
+            <button id="btn-add-group" type="button" class="text-sm font-semibold text-torii">+ 新增小組</button>
+          </div>
+          <div id="info-groups-list" class="bg-white rounded-2xl border border-line divide-y divide-line overflow-hidden"></div>
+        </div>
+
+        <!-- 4. 緊急聯絡人與領隊電話 -->
         <div>
           <div class="flex items-center justify-between px-1 mb-2">
             <h2 class="text-sm font-bold text-subink tracking-wide">領隊與緊急電話</h2>
@@ -657,6 +678,74 @@
         <div class="flex items-center gap-2.5">
           <button type="button" id="btn-logout" class="btn-danger">登出</button>
           <button type="submit" class="btn-primary flex-1">儲存稱呼</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 9：新增／編輯小組與成員名單 -->
+  <div id="modal-group" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h3 id="modal-group-title" class="text-base font-bold text-ink">新增小組</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="modal-group">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="form-group" class="space-y-3.5">
+        <input type="hidden" id="group-id" />
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="group-name" class="form-label">小組名稱 *</label>
+            <input id="group-name" type="text" maxlength="12" class="form-input" required placeholder="例：A組、C組" />
+          </div>
+          <div>
+            <label for="group-color" class="form-label">代表色</label>
+            <select id="group-color" class="form-input">
+              <option value="matcha">抹茶綠</option>
+              <option value="torii">鳥居紅</option>
+              <option value="indigo">靛藍色</option>
+              <option value="amber">暖琥珀</option>
+              <option value="slate">沉穩灰</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="group-subtitle" class="form-label">小組備註（選填）</label>
+          <input id="group-subtitle" type="text" maxlength="24" class="form-input" placeholder="例：長輩悠閒步調、逛街採買組" />
+        </div>
+
+        <div>
+          <label for="group-member-input" class="form-label">
+            成員名單（目前 <span id="group-member-count">0</span> 人）
+          </label>
+          <!-- 已加入成員標籤 -->
+          <div id="group-members-chips" class="flex flex-wrap gap-1.5 mb-2.5 min-h-[34px] p-2.5 rounded-xl bg-washi border border-line"></div>
+
+          <!-- 快速加入新成員 -->
+          <div class="flex items-center gap-2">
+            <input
+              id="group-member-input"
+              type="text"
+              class="form-input flex-1 text-sm py-2"
+              placeholder="輸入名字（可用頓號或空白一次加多人）"
+            />
+            <button
+              type="button"
+              id="btn-add-group-member"
+              class="shrink-0 px-3.5 py-2 rounded-xl bg-ink text-white text-sm font-bold"
+            >
+              加入
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 pt-2">
+          <button type="button" id="btn-delete-group" class="btn-danger hidden">刪除</button>
+          <button type="button" class="btn-secondary flex-1" data-close-modal="modal-group">取消</button>
+          <button type="submit" class="btn-primary flex-1">儲存小組</button>
         </div>
       </form>
     </div>

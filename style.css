@@ -61,6 +61,31 @@ body {
   color: var(--torii);
 }
 
+/* ==================== 小組成員標籤 ==================== */
+.member-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.member-chip-readonly {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
 /* ==================== 極簡底部導覽列 ==================== */
 .nav-tab-btn {
   display: flex;
